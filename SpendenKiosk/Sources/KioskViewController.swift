@@ -1,0 +1,246 @@
+import UIKit
+import WebKit
+
+/// Hosts the shared web UI (Resources/Web) in a WKWebView and implements the native side of the
+/// bridge. Payments go through `PaymentCoordinator`; the SumUp SDK presents its own screens on top
+/// of this view controller.
+@MainActor
+final class KioskViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
+
+    let store: ConfigStore
+    let donations: DonationLog
+    let filesDirectory: URL
+    let webDirectory: URL
+    let isUITesting: Bool
+
+    private(set) var webView: WKWebView!
+    private(set) var coordinator: PaymentCoordinator!
+    private let sumup = SumUpGateway()
+    private let testGateway = TestModeGateway()
+    private lazy var imageImporter = ImageImporter(filesDirectory: filesDirectory)
+    private var bridge: KioskBridge!
+    private(set) var settingsUnlocked = false
+
+    init(store: ConfigStore, donations: DonationLog, filesDirectory: URL, webDirectory: URL, isUITesting: Bool) {
+        self.store = store
+        self.donations = donations
+        self.filesDirectory = filesDirectory
+        self.webDirectory = webDirectory
+        self.isUITesting = isUITesting
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var prefersStatusBarHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
+
+    // MARK: - Lifecycle
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(red: 0.91, green: 0.925, blue: 0.914, alpha: 1)
+
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(KioskSchemeHandler(webDirectory: webDirectory, filesDirectory: filesDirectory),
+                                   forURLScheme: KioskSchemeHandler.scheme)
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.allowsInlineMediaPlayback = true
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.defaultWebpagePreferences.allowsContentJavaScript = true
+
+        bridge = KioskBridge(host: self)
+        config.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: KioskBridge.handlerName)
+        if isUITesting {
+            // Short timers so the UI tests can observe idle resets and the success screen quickly.
+            let script = "window.__KIOSK_TEST = { retryIdleMs: 3000, homeIdleMs: 30000, paymentTimeoutMs: 15000, successMs: 2500 };"
+            config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+
+        webView = WKWebView(frame: view.bounds, configuration: config)
+        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.allowsBackForwardNavigationGestures = false
+        webView.allowsLinkPreview = false
+        webView.scrollView.bounces = false
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.isOpaque = false
+        webView.backgroundColor = view.backgroundColor
+        webView.accessibilityIdentifier = "kioskWebView"
+        view.addSubview(webView)
+
+        coordinator = PaymentCoordinator(gateway: testGateway,
+                                         timeouts: isUITesting ? PaymentTimeouts(confirming: 30, preparing: 5, checkout: 15) : .standard)
+        coordinator.host = self
+        coordinator.skipHardwarePreflight = isUITesting
+        coordinator.onStateChange = { [weak self] state in self?.report(state) }
+        coordinator.onReceipt = { [weak self] request, receipt in
+            self?.donations.append(.init(ts: Int(Date().timeIntervalSince1970 * 1000), amountCents: request.amountCents,
+                                         category: request.category, txCode: receipt.transactionCode, test: receipt.isTest,
+                                         foreignId: request.foreignTransactionID))
+        }
+
+        loadKiosk()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        UIApplication.shared.isIdleTimerDisabled = true
+        setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
+    }
+
+    // MARK: - Navigation between the two pages
+
+    func loadKiosk() {
+        settingsUnlocked = false
+        webView.load(URLRequest(url: KioskSchemeHandler.kioskURL))
+    }
+
+    func loadSettings() {
+        settingsUnlocked = true
+        webView.load(URLRequest(url: KioskSchemeHandler.settingsURL))
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        // Only our own origin may load; everything else (links in texts) is refused in kiosk mode.
+        if let url = navigationAction.request.url, url.absoluteString.hasPrefix(KioskSchemeHandler.origin) {
+            decisionHandler(.allow)
+        } else {
+            decisionHandler(.cancel)
+        }
+    }
+
+    func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo,
+                 completionHandler: @escaping (UIContextMenuConfiguration?) -> Void) {
+        completionHandler(nil)
+    }
+
+    // MARK: - Native → web
+
+    func callJS(_ function: String, _ args: String...) {
+        let script = KioskBridge.callbackScript(function, args)
+        webView.evaluateJavaScript(script) { _, _ in }
+    }
+
+    private func report(_ state: PaymentState) {
+        switch state {
+        case .succeeded(let req, let receipt):
+            let payload: [String: Any] = ["ok": true, "resultCode": 1, "message": receipt.isTest ? "TEST" : "OK",
+                                          "txCode": receipt.transactionCode, "amountCents": req.amountCents,
+                                          "category": req.category, "foreignId": req.foreignTransactionID]
+            callJS("Kiosk_onResult", "payment", Self.json(payload))
+        case .failed(let req, let failure):
+            let payload: [String: Any] = ["ok": false, "failure": failure.reason, "resultCode": failure.code,
+                                          "message": failure.message, "amountCents": req.amountCents,
+                                          "category": req.category, "foreignId": req.foreignTransactionID]
+            callJS("Kiosk_onResult", "payment", Self.json(payload))
+        case .idle, .confirming, .preparing, .checkout:
+            break
+        }
+    }
+
+    static func json(_ object: [String: Any]) -> String {
+        (try? JSONSerialization.data(withJSONObject: object)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+    }
+
+    // MARK: - Gateway selection
+
+    private func activeGateway() -> PaymentGateway {
+        if store.testMode { return testGateway }
+        _ = sumup.setupIfNeeded(affiliateKey: AffiliateKey.resolve(store: store))
+        return sumup
+    }
+}
+
+// MARK: - KioskHost (the bridge)
+
+extension KioskViewController: KioskHost {
+    func getConfig() -> String { store.loadJSONString() }
+    func saveConfig(_ json: String) -> Bool { store.save(json: json) }
+    func checkPin(_ pin: String) -> Bool { store.checkPin(pin) }
+    func setPin(_ pin: String) -> Bool { store.setPin(pin) }
+    func hasCustomPin() -> Bool { store.hasCustomPin }
+
+    func openSettings(pin: String) -> Bool {
+        guard store.checkPin(pin) else { return false }
+        loadSettings()
+        return true
+    }
+
+    func exitSettings() { loadKiosk() }
+
+    func pickImage(kind: String) {
+        let k: ImageImporter.Kind = kind == "logo" ? .logo : .slide
+        imageImporter.pick(k, from: self) { [weak self] path in
+            self?.callJS("Kiosk_onImagePicked", k.rawValue, path ?? "")
+        }
+    }
+
+    func deleteFile(path: String) { imageImporter.delete(name: path) }
+
+    func startPayment(amountCents: Int, title: String, category: String) {
+        guard amountCents > 0 else { return }
+        coordinator.gateway = activeGateway()
+        if !store.testMode && !isUITesting { coordinator.startBluetoothMonitoring() }
+        coordinator.startPayment(amountCents: amountCents, category: category, title: title)
+    }
+
+    func prepareReader() {
+        guard !store.testMode else { return }
+        coordinator.gateway = activeGateway()
+        coordinator.prepareReaderEarly()
+    }
+
+    func sumupLogin() {
+        let gateway = activeGateway()
+        gateway.presentLogin(from: self) { [weak self] success, error in
+            let payload: [String: Any] = ["ok": success, "message": error?.localizedDescription ?? (success ? "" : "cancelled")]
+            self?.callJS("Kiosk_onResult", "login", Self.json(payload))
+        }
+    }
+
+    func sumupLogout() {
+        activeGateway().logout { [weak self] _, _ in self?.callJS("Kiosk_onResult", "logout", "{}") }
+    }
+
+    func sumupStatus() -> String {
+        let gateway = activeGateway()
+        var payload: [String: Any] = ["loggedIn": gateway.isLoggedIn, "platform": "ios", "testMode": store.testMode,
+                                      "affiliateKeySet": !AffiliateKey.resolve(store: store).isEmpty,
+                                      "guidedAccess": UIAccessibility.isGuidedAccessEnabled]
+        if let code = gateway.merchantCode { payload["merchantCode"] = code }
+        if let cur = gateway.currencyCode { payload["currency"] = cur }
+        if let active = gateway.readerIsActive { payload["readerActive"] = active }
+        return Self.json(payload)
+    }
+
+    func openReaderPage() {
+        activeGateway().presentReaderSettings(from: self) { [weak self] success, error in
+            let payload: [String: Any] = ["ok": success, "message": error?.localizedDescription ?? ""]
+            self?.callJS("Kiosk_onResult", "reader", Self.json(payload))
+        }
+    }
+
+    func getDonations(limit: Int) -> String { donations.recentJSON(limit: limit) }
+    func donationTotals() -> String { donations.totalsJSON() }
+
+    func shareDonations() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("spenden.csv")
+        guard (try? donations.csv().data(using: .utf8)?.write(to: url, options: .atomic)) != nil else { return }
+        let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        activity.popoverPresentationController?.sourceView = view
+        activity.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+        present(activity, animated: true)
+    }
+
+    func appVersion() -> String {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
+        return "\(v) (\(b))"
+    }
+
+    func platform() -> String { "ios" }
+}

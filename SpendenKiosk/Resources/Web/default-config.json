@@ -1,0 +1,61 @@
+{
+  "pin": "1234",
+  "testMode": true,
+  "lockTask": true,
+  "autoStart": true,
+  "confirmBeforePayment": true,
+  "affiliateKey": "",
+  "org": {
+    "name": "AL HUDA Institution e.V.",
+    "address": "Eisenstraße 51, 44145 Dortmund",
+    "logo": "/assets/kiosk/logo-default.png"
+  },
+  "buttonColor": "green",
+  "amounts": [5, 10, 20, 50, 100, 500],
+  "minAmount": 1,
+  "maxAmount": 500,
+  "slideSeconds": 6,
+  "slides": ["/assets/kiosk/01-moscheekauf.jpg", "/assets/kiosk/02-spende.jpg"],
+  "defaultLanguage": "de",
+  "languages": ["de", "en", "ar"],
+  "support": {
+    "email": "info@alhuda-institution.de",
+    "phone": "+49 162 3804412"
+  },
+  "texts": {
+    "de": {
+      "title": "Unterstütze den Moscheekauf",
+      "subtitle": "Spende jetzt",
+      "hadithArabic": "قال رسول الله ﷺ: «ما نقص مال من صدقة»",
+      "hadithText": "Der Gesandte Allahs ﷺ sagte: «Kein Vermögen wird durch Sadaqa (Spende) verringert.»"
+    },
+    "en": {
+      "title": "Support the mosque purchase",
+      "subtitle": "Donate now",
+      "hadithArabic": "قال رسول الله ﷺ: «ما نقص مال من صدقة»",
+      "hadithText": "The Messenger of Allah ﷺ said: «Wealth does not diminish by giving charity (Sadaqah).»"
+    },
+    "ar": {
+      "title": "ساهم في شراء المسجد",
+      "subtitle": "تبرع الآن",
+      "hadithArabic": "قال رسول الله ﷺ: «ما نقص مال من صدقة»",
+      "hadithText": ""
+    }
+  },
+  "projects": {
+    "de": ["Projekt Moscheekauf – Eisenstraße 51, Dortmund"],
+    "en": ["Project Mosque purchase – Eisenstraße 51, Dortmund"],
+    "ar": ["مشروع شراء المسجد – Eisenstraße 51, Dortmund"]
+  },
+  "categories": [
+    { "id": "masjid", "enabled": true, "icon": "mosque", "label": { "de": "Moschee-Spende", "en": "Mosque donation", "ar": "التبرع للمسجد" } },
+    { "id": "newmosque", "enabled": true, "icon": "build", "label": { "de": "Neue Moschee", "en": "New mosque", "ar": "المسجد الجديد" } },
+    { "id": "zakat", "enabled": true, "icon": "zakat", "label": { "de": "Zakat", "en": "Zakah", "ar": "الزكاة" } },
+    { "id": "services", "enabled": true, "icon": "services", "label": { "de": "Dienste & Gebühren", "en": "Services", "ar": "الخدمات" } },
+    { "id": "sadaqa", "enabled": false, "icon": "heart", "label": { "de": "Sadaqa", "en": "Sadaqah", "ar": "صدقة" } },
+    { "id": "quran", "enabled": false, "icon": "book", "label": { "de": "Koranschule", "en": "Quran school", "ar": "مدرسة القرآن" } },
+    { "id": "poor", "enabled": false, "icon": "hands", "label": { "de": "Bedürftige", "en": "The needy", "ar": "المحتاجون" } },
+    { "id": "funeral", "enabled": false, "icon": "funeral", "label": { "de": "Bestattungen", "en": "Funerals", "ar": "الجنائز" } }
+  ],
+  "labels": { "de": {}, "en": {}, "ar": {} }
+}

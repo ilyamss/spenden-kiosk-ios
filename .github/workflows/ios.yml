@@ -1,0 +1,137 @@
+name: iOS build & test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SCHEME: SpendenKiosk
+  PROJECT: SpendenKiosk.xcodeproj
+
+jobs:
+  test-and-build:
+    name: Unit + UI tests (simulator), unsigned IPA (device)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.2.app || true
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Resolve Swift packages (SumUp SDK)
+        run: xcodebuild -resolvePackageDependencies -project "$PROJECT" -scheme "$SCHEME"
+
+      - name: Pick an iPad simulator
+        id: sim
+        run: |
+          NAME=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          ipads=[dev['name'] for rt,devs in d.items() if 'iOS' in rt for dev in devs if dev['name'].startswith('iPad')]
+          print(sorted(ipads)[0] if ipads else 'iPhone 16')")
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "Using simulator: $NAME"
+          xcrun simctl boot "$NAME" || true
+
+      - name: Unit + UI tests
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild test \
+            -project "$PROJECT" -scheme "$SCHEME" \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            -resultBundlePath build/TestResults.xcresult \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee build/xcodebuild-test.log | grep -E "Test Case|error:|warning: .*Swift|\*\* TEST|Executed|passed|failed" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" build/xcodebuild-test.log
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            build/TestResults.xcresult
+            build/xcodebuild-test.log
+          if-no-files-found: ignore
+
+      - name: Build unsigned device app (Release)
+        env:
+          SUMUP_AFFILIATE_KEY: ${{ secrets.SUMUP_AFFILIATE_KEY }}
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild build \
+            -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
+            -sdk iphoneos -destination "generic/platform=iOS" \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            SUMUP_AFFILIATE_KEY="${SUMUP_AFFILIATE_KEY}" \
+            2>&1 | tee build/xcodebuild-device.log | grep -E "error:|\*\* BUILD" || true
+          grep -q "\*\* BUILD SUCCEEDED \*\*" build/xcodebuild-device.log
+          scripts/make-ipa.sh build/dd/Build/Products/Release-iphoneos/SpendenKiosk.app build/spenden-kiosk-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: spenden-kiosk-unsigned-ipa
+          path: build/spenden-kiosk-unsigned.ipa
+
+      - name: Publish "latest" release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Spenden-Kiosk iOS – neueste Version
+          body: |
+            `spenden-kiosk-unsigned.ipa` — zum Testen auf einem eigenen iPad/iPhone mit Sideloadly/AltStore signieren
+            (kostenlose Apple-ID, 7 Tage gültig). Siehe docs/deployment.md.
+          files: build/spenden-kiosk-unsigned.ipa
+          prerelease: false
+
+  # Runs only once the Apple Developer account exists: set the secrets listed in docs/deployment.md.
+  testflight:
+    name: Signed build → TestFlight (needs Apple Developer secrets)
+    runs-on: macos-15
+    needs: test-and-build
+    if: ${{ github.ref == 'refs/heads/main' && vars.TESTFLIGHT_ENABLED == 'true' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode version
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.2.app || true
+          xcodebuild -version
+      - name: Install XcodeGen + fastlane
+        run: |
+          brew install xcodegen
+          gem install bundler
+          bundle install
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+      - name: Fastlane beta (match + gym + pilot)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_CONTENT: ${{ secrets.ASC_KEY_CONTENT }}
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          SUMUP_AFFILIATE_KEY: ${{ secrets.SUMUP_AFFILIATE_KEY }}
+        run: bundle exec fastlane ios beta

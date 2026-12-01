@@ -1,0 +1,42 @@
+# Lanes:
+#   fastlane ios test            – unit + UI tests on an iPad simulator
+#   fastlane ios build_unsigned  – Release device build, unsigned .ipa (for Sideloadly/AltStore testing)
+#   fastlane ios beta            – match (App Store signing) + gym + upload to TestFlight
+#
+# `beta` needs: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_CONTENT (App Store Connect API key, .p8 contents),
+# MATCH_GIT_URL, MATCH_PASSWORD (+ MATCH_GIT_BASIC_AUTHORIZATION on CI), APPLE_TEAM_ID.
+default_platform(:ios)
+
+PROJECT = "SpendenKiosk.xcodeproj"
+SCHEME = "SpendenKiosk"
+
+platform :ios do
+  desc "Run unit and UI tests on the simulator"
+  lane :test do
+    run_tests(project: PROJECT, scheme: SCHEME, devices: ["iPad (10th generation)"],
+              result_bundle: true, output_directory: "build/test_output",
+              xcargs: "CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO")
+  end
+
+  desc "Unsigned Release build packaged as .ipa"
+  lane :build_unsigned do
+    sh("cd .. && xcodebuild build -project #{PROJECT} -scheme #{SCHEME} -configuration Release -sdk iphoneos " \
+       "-destination 'generic/platform=iOS' -derivedDataPath build/dd " \
+       "CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' " \
+       "SUMUP_AFFILIATE_KEY='#{ENV['SUMUP_AFFILIATE_KEY']}'")
+    sh("cd .. && scripts/make-ipa.sh build/dd/Build/Products/Release-iphoneos/SpendenKiosk.app build/spenden-kiosk-unsigned.ipa")
+  end
+
+  desc "Signed build → TestFlight"
+  lane :beta do
+    app_store_connect_api_key(key_id: ENV.fetch("ASC_KEY_ID"), issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+                              key_content: ENV.fetch("ASC_KEY_CONTENT"), is_key_content_base64: false)
+    setup_ci if ENV["CI"]
+    match(type: "appstore", readonly: true)
+    increment_build_number(build_number: ENV["GITHUB_RUN_NUMBER"] || Time.now.strftime("%Y%m%d%H%M"), xcodeproj: PROJECT)
+    build_app(project: PROJECT, scheme: SCHEME, configuration: "Release", export_method: "app-store",
+              output_directory: "build", output_name: "SpendenKiosk.ipa",
+              xcargs: "SUMUP_AFFILIATE_KEY='#{ENV['SUMUP_AFFILIATE_KEY']}' DEVELOPMENT_TEAM=#{ENV['APPLE_TEAM_ID']}")
+    upload_to_testflight(skip_waiting_for_build_processing: true, changelog: "Spenden-Kiosk build #{ENV['GITHUB_RUN_NUMBER']}")
+  end
+end

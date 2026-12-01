@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Einstellungen</title>
+  <style>
+    :root { --btn: #0f3d33; --bg: #eef1ef; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; font-family: "Segoe UI", Roboto, "Noto Sans Arabic", Arial, sans-serif; background: var(--bg); color: #111; font-size: 17px; }
+    body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.08); flex-shrink: 0; }
+    header h1 { margin: 0; font-size: 20px; flex: 1; }
+    .btn { border: none; border-radius: 12px; padding: 12px 18px; font-size: 16px; font-weight: 700; color: #fff; background: var(--btn); cursor: pointer; }
+    .btn.gray { background: #64748b; } .btn.red { background: #b91c1c; } .btn.light { background: #e5ebe7; color: #111; } .btn.sm { padding: 8px 12px; font-size: 14px; border-radius: 10px; }
+    .btn:disabled { opacity: .5; }
+    .layout { display: flex; flex: 1; min-height: 0; }
+    nav { width: 220px; background: #fff; border-right: 1px solid #dde3df; overflow-y: auto; flex-shrink: 0; }
+    nav button { display: block; width: 100%; text-align: left; border: none; background: none; padding: 16px 18px; font-size: 16px; font-weight: 600; color: #333; cursor: pointer; border-left: 4px solid transparent; }
+    nav button.on { background: #eef5f1; border-left-color: var(--btn); color: var(--btn); }
+    main { flex: 1; overflow-y: auto; padding: 18px 22px 120px; }
+    .tab { display: none; max-width: 760px; } .tab.on { display: block; }
+    h2 { font-size: 18px; margin: 0 0 12px; }
+    .card { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+    label { display: block; font-size: 14px; color: #555; margin: 10px 0 4px; font-weight: 600; }
+    input[type=text], input[type=number], input[type=email], input[type=tel], input[type=password], textarea, select {
+      width: 100%; font: inherit; padding: 10px 12px; border: 1px solid #cfd7d2; border-radius: 10px; background: #fafcfb; }
+    textarea { min-height: 70px; resize: vertical; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 160px; }
+    .switch { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eef0ee; }
+    .switch:last-child { border-bottom: none; }
+    .switch .lbl { font-weight: 600; } .switch .hint { font-size: 13px; color: #666; font-weight: 400; display: block; margin-top: 2px; }
+    .toggle { position: relative; width: 52px; height: 30px; flex-shrink: 0; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle span { position: absolute; inset: 0; background: #cbd5d0; border-radius: 30px; transition: .2s; }
+    .toggle span::before { content: ""; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+    .toggle input:checked + span { background: var(--btn); } .toggle input:checked + span::before { transform: translateX(22px); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { padding: 8px 14px; border-radius: 999px; background: #e5ebe7; border: 2px solid transparent; font-weight: 700; cursor: pointer; }
+    .chip.on { border-color: var(--btn); background: #eef5f1; color: var(--btn); }
+    .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+    .sw { width: 44px; height: 44px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+    .sw.on { border-color: #111; }
+    .cat-item { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid #eef0ee; }
+    .cat-item:last-child { border-bottom: none; }
+    .cat-item .labels { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .cat-item .labels input { font-size: 15px; padding: 8px 10px; }
+    .cat-item .ar { direction: rtl; }
+    .cat-item .tools { display: flex; flex-direction: column; gap: 6px; }
+    .slide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+    .slide { position: relative; border-radius: 12px; overflow: hidden; background: #0f3d33; aspect-ratio: 16/9; }
+    .slide img { width: 100%; height: 100%; object-fit: cover; }
+    .slide button { position: absolute; top: 6px; right: 6px; }
+    .logo-prev { height: 90px; max-width: 220px; object-fit: contain; background: #fff; border: 1px solid #dde3df; border-radius: 10px; padding: 6px; }
+    .status { padding: 12px 14px; border-radius: 10px; background: #f3f6f4; font-weight: 600; }
+    .status.ok { background: #dcfce7; color: #166534; } .status.bad { background: #fee2e2; color: #991b1b; }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; } td, th { padding: 8px 6px; border-bottom: 1px solid #eef0ee; text-align: left; } th { color: #666; font-size: 13px; }
+    .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .tot { background: #fff; border-radius: 14px; padding: 14px; text-align: center; } .tot b { display: block; font-size: 26px; color: var(--btn); } .tot span { font-size: 13px; color: #666; }
+    .savebar { position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 16px; background: #fff; box-shadow: 0 -2px 10px rgba(0,0,0,.08); display: flex; gap: 12px; justify-content: flex-end; align-items: center; }
+    .savebar .msg { flex: 1; font-weight: 600; color: #166534; }
+    .help { font-size: 13px; color: #666; margin: 4px 0 0; }
+    .amt-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .amt-chip { display: flex; align-items: center; gap: 6px; background: #eef5f1; border-radius: 999px; padding: 6px 8px 6px 14px; font-weight: 700; }
+    .amt-chip button { border: none; background: #c9d6ce; border-radius: 50%; width: 26px; height: 26px; font-weight: 800; cursor: pointer; }
+    .lang-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
+    @media (max-width: 700px) { nav { width: 150px; } nav button { font-size: 14px; padding: 14px 12px; } .cat-item .labels { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Einstellungen – Spenden-Kiosk</h1>
+    <span id="version" class="help"></span>
+    <button class="btn gray" id="btn-exit">← Zurück zum Kiosk</button>
+  </header>
+  <div class="layout">
+    <nav id="nav">
+      <button data-tab="general" class="on">Allgemein</button>
+      <button data-tab="cats">Kategorien</button>
+      <button data-tab="amounts">Beträge</button>
+      <button data-tab="texts">Texte</button>
+      <button data-tab="slides">Bilder</button>
+      <button data-tab="sumup">SumUp / Terminal</button>
+      <button data-tab="donations">Spenden</button>
+      <button data-tab="security">Sicherheit</button>
+    </nav>
+    <main>
+      <!-- Allgemein -->
+      <section class="tab on" id="tab-general">
+        <div class="card">
+          <h2>Moschee / Verein</h2>
+          <label>Name</label><input type="text" id="org-name" />
+          <label>Adresse (Fußzeile)</label><input type="text" id="org-address" />
+          <label>Logo</label>
+          <div class="row"><img class="logo-prev" id="logo-prev" alt="" /><div><button class="btn light" id="btn-logo">Logo auswählen</button> <button class="btn light" id="btn-logo-reset">Standard</button></div></div>
+        </div>
+        <div class="card">
+          <h2>Farbe der Buttons</h2>
+          <div class="swatches" id="swatches"></div>
+          <label>Eigene Farbe (#RRGGBB)</label><input type="text" id="color-custom" placeholder="#0f3d33" />
+        </div>
+        <div class="card">
+          <h2>Sprachen</h2>
+          <label>Angebotene Sprachen</label>
+          <div class="chips" id="lang-chips"></div>
+          <label>Startsprache</label>
+          <select id="default-lang"><option value="de">Deutsch</option><option value="en">English</option><option value="ar">العربية</option></select>
+        </div>
+        <div class="card">
+          <h2>Verhalten</h2>
+          <div class="switch"><div><span class="lbl">Testmodus</span><span class="hint">Kein Geld wird abgebucht. Zum Ausprobieren. Für den echten Betrieb ausschalten.</span></div><label class="toggle"><input type="checkbox" id="opt-test" /><span></span></label></div>
+          <div class="switch"><div><span class="lbl">Bestätigung vor der Zahlung</span><span class="hint">Warnhinweis „Jetzt spenden?“ – verhindert, dass Kinder aus Versehen das Terminal starten.</span></div><label class="toggle"><input type="checkbox" id="opt-confirm" /><span></span></label></div>
+          <div class="switch android-only"><div><span class="lbl">Kiosk-Sperre (Bildschirm fixieren)</span><span class="hint">Home- und Zurück-Taste werden blockiert, solange der Kiosk läuft.</span></div><label class="toggle"><input type="checkbox" id="opt-lock" /><span></span></label></div>
+          <div class="switch android-only"><div><span class="lbl">Automatisch starten</span><span class="hint">Kiosk startet nach dem Einschalten des Tablets von selbst.</span></div><label class="toggle"><input type="checkbox" id="opt-autostart" /><span></span></label></div>
+          <div class="switch ios-only"><div><span class="lbl">Kiosk-Sperre (iPad)</span><span class="hint">Auf dem iPad wird der Kiosk über „Single App Mode“ (betreutes iPad) oder „Geführter Zugriff“ gesperrt – siehe Anleitung. Status: <span id="kiosk-lock-status">–</span></span></div></div>
+        </div>
+      </section>
+
+      <!-- Kategorien -->
+      <section class="tab" id="tab-cats">
+        <div class="card">
+          <h2>Spendenkategorien auf der Startseite</h2>
+          <p class="help">Einschalten, was angezeigt werden soll. Bei nur einer Kategorie werden direkt die Beträge gezeigt. Texte in Deutsch / Englisch / Arabisch anpassbar.</p>
+          <div id="cat-list"></div>
+          <br /><button class="btn light" id="btn-cat-add">+ Eigene Kategorie</button>
+        </div>
+      </section>
+
+      <!-- Beträge -->
+      <section class="tab" id="tab-amounts">
+        <div class="card">
+          <h2>Schnellbeträge (€)</h2>
+          <div class="amt-list" id="amt-list"></div>
+          <div class="row" style="margin-top:12px"><input type="number" id="amt-new" min="1" placeholder="Betrag" /><button class="btn light" id="btn-amt-add">+ Hinzufügen</button></div>
+          <div class="row"><div><label>Minimum (€)</label><input type="number" id="amt-min" min="1" /></div><div><label>Maximum (€)</label><input type="number" id="amt-max" min="1" /></div></div>
+        </div>
+      </section>
+
+      <!-- Texte -->
+      <section class="tab" id="tab-texts">
+        <div class="card">
+          <h2>Texte</h2>
+          <div class="lang-tabs" id="text-lang-tabs"></div>
+          <div id="text-forms"></div>
+        </div>
+        <div class="card">
+          <h2>Kontakt (Support-Button)</h2>
+          <label>E-Mail</label><input type="email" id="sup-email" />
+          <label>Telefon</label><input type="tel" id="sup-phone" />
+        </div>
+      </section>
+
+      <!-- Bilder -->
+      <section class="tab" id="tab-slides">
+        <div class="card">
+          <h2>Bilder (Slider)</h2>
+          <div class="slide-grid" id="slide-grid"></div>
+          <br /><div class="row"><button class="btn light" id="btn-slide-add">+ Bild hinzufügen</button><div><label>Sekunden pro Bild</label><input type="number" id="slide-sec" min="2" max="60" /></div></div>
+          <p class="help">Empfohlen: Querformat 16:9 (z. B. 1600×900).</p>
+        </div>
+      </section>
+
+      <!-- SumUp -->
+      <section class="tab" id="tab-sumup">
+        <div class="card">
+          <h2>SumUp-Konto</h2>
+          <div class="status" id="sumup-status">…</div>
+          <br /><div class="row"><button class="btn" id="btn-sumup-login">Bei SumUp anmelden</button><button class="btn gray" id="btn-sumup-logout">Abmelden</button></div>
+          <p class="help">Jede Moschee meldet sich hier mit ihrem eigenen SumUp-Konto an. Die Spenden landen direkt auf diesem Konto.</p>
+        </div>
+        <div class="card">
+          <h2>Kartenterminal (Solo)</h2>
+          <p class="help">Terminal einschalten → Bluetooth am Terminal aktivieren → hier verbinden.</p>
+          <button class="btn" id="btn-reader">Terminal verbinden / verwalten</button>
+        </div>
+        <div class="card">
+          <h2>Erweitert</h2>
+          <label>Affiliate-Key (nur falls vom Anbieter vorgegeben)</label><input type="text" id="affiliate-key" placeholder="leer lassen = Standard" />
+        </div>
+      </section>
+
+      <!-- Spenden -->
+      <section class="tab" id="tab-donations">
+        <div class="totals"><div class="tot"><b id="tot-today">0 €</b><span>Heute</span></div><div class="tot"><b id="tot-all">0 €</b><span>Gesamt</span></div><div class="tot"><b id="tot-count">0</b><span>Spenden</span></div></div>
+        <br />
+        <div class="card">
+          <div class="row"><h2 style="flex:1">Letzte Spenden</h2><button class="btn light sm" id="btn-export">Als CSV exportieren / teilen</button></div>
+          <table><thead><tr><th>Datum</th><th>Betrag</th><th>Kategorie</th><th>Beleg</th></tr></thead><tbody id="don-rows"></tbody></table>
+          <p class="help">Die vollständige Abrechnung findest du immer im SumUp-Dashboard.</p>
+        </div>
+      </section>
+
+      <!-- Sicherheit -->
+      <section class="tab" id="tab-security">
+        <div class="card">
+          <h2>Admin-PIN</h2>
+          <p class="help">Zum Öffnen der Einstellungen: 5× schnell auf das Logo tippen, dann PIN eingeben. Standard-PIN: 1234 – bitte ändern!</p>
+          <label>Neue PIN (4–8 Ziffern)</label><input type="password" id="pin-new" inputmode="numeric" />
+          <label>Wiederholen</label><input type="password" id="pin-new2" inputmode="numeric" />
+          <br /><button class="btn" id="btn-pin-save">PIN speichern</button> <span id="pin-msg" class="help"></span>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div class="savebar">
+    <span class="msg" id="save-msg"></span>
+    <button class="btn" id="btn-save">Speichern</button>
+  </div>
+  <script src="bridge.js"></script>
+  <script src="settings.js" defer></script>
+</body>
+</html>

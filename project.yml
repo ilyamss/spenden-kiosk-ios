@@ -1,0 +1,129 @@
+# XcodeGen spec — generate the Xcode project with `xcodegen generate` (CI does this on every build).
+name: SpendenKiosk
+options:
+  bundleIdPrefix: de.verein
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+    SWIFT_STRICT_CONCURRENCY: minimal
+
+packages:
+  SumUpSDK:
+    url: https://github.com/sumup/sumup-ios-sdk
+    from: "7.3.0"
+
+targets:
+  SpendenKiosk:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: SpendenKiosk/Sources
+      - path: SpendenKiosk/Resources/Assets.xcassets
+      # The shared web UI (same files as the Android app's assets/kiosk) ships as a folder reference,
+      # so Bundle.main.url(forResource:subdirectory: "Web") works and files keep their relative paths.
+      - path: SpendenKiosk/Resources/Web
+        type: folder
+        buildPhase: resources
+    info:
+      path: SpendenKiosk/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Spenden-Kiosk
+        CFBundleName: SpendenKiosk
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: de
+        CFBundleLocalizations: [de, en, ar]
+        LSRequiresIPhoneOS: true
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: false
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+        # Required by the SumUp SDK (Bluetooth card reader + location for fraud prevention).
+        NSBluetoothAlwaysUsageDescription: "Bluetooth wird benötigt, um das SumUp-Kartenterminal zu verbinden. Ohne Bluetooth sind keine Kartenzahlungen möglich."
+        NSBluetoothPeripheralUsageDescription: "Bluetooth wird benötigt, um das SumUp-Kartenterminal zu verbinden. Ohne Bluetooth sind keine Kartenzahlungen möglich."
+        NSLocationWhenInUseUsageDescription: "SumUp benötigt den Standort für sichere Kartenzahlungen. Ohne Standortfreigabe sind keine Zahlungen möglich."
+        NSPhotoLibraryUsageDescription: "Zum Auswählen von Logo und Bildern für den Kiosk."
+        # Build-setting substitution: pass SUMUP_AFFILIATE_KEY=... to xcodebuild (CI secret) or leave empty
+        # and enter the key in the settings page (Erweitert). Read by AffiliateKey.swift.
+        SumUpAffiliateKey: "$(SUMUP_AFFILIATE_KEY)"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.verein.kiosk
+        PRODUCT_NAME: SpendenKiosk
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        SUMUP_AFFILIATE_KEY: ""
+    dependencies:
+      - package: SumUpSDK
+
+  SpendenKioskTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: SpendenKioskTests
+    dependencies:
+      - target: SpendenKiosk
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.verein.kiosk.tests
+
+  SpendenKioskUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: SpendenKioskUITests
+    dependencies:
+      - target: SpendenKiosk
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.verein.kiosk.uitests
+
+schemes:
+  SpendenKiosk:
+    build:
+      targets:
+        SpendenKiosk: all
+        SpendenKioskTests: [test]
+        SpendenKioskUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: true
+      targets:
+        - SpendenKioskTests
+        - SpendenKioskUITests
+    archive:
+      config: Release
