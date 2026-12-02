@@ -79,6 +79,19 @@ final class WebUIBridgeTests: XCTestCase {
         }
     }
 
+    /// XCTAssert* take autoclosures, which cannot `await`; evaluate first, then assert.
+    private func expect<T: Equatable>(_ script: String, _ expected: T, _ note: String = "",
+                                      file: StaticString = #filePath, line: UInt = #line) async throws {
+        let value = try await js(script) as? T
+        XCTAssertEqual(value, expected, note.isEmpty ? script : note, file: file, line: line)
+    }
+
+    private func expectNot<T: Equatable>(_ script: String, _ unexpected: T,
+                                         file: StaticString = #filePath, line: UInt = #line) async throws {
+        let value = try await js(script) as? T
+        XCTAssertNotEqual(value, unexpected, script, file: file, line: line)
+    }
+
     private func waitUntil(_ condition: String, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
@@ -93,10 +106,10 @@ final class WebUIBridgeTests: XCTestCase {
     func testKioskRendersConfigThroughThePromiseBridge() async throws {
         try await load(KioskSchemeHandler.kioskURL)
         try await waitUntil("document.querySelectorAll('.amt').length === 6")
-        XCTAssertEqual(try await js("window.KioskNative && window.KioskNative.kind") as? String, "ios")
-        XCTAssertEqual(try await js("document.querySelectorAll('.cat').length") as? Int, 4)
-        XCTAssertEqual(try await js("document.getElementById('t-sub').textContent") as? String, "Spende jetzt")
-        XCTAssertEqual(try await js("document.getElementById('test-banner').classList.contains('show')") as? Bool, true)
+        try await expect("window.KioskNative && window.KioskNative.kind", "ios")
+        try await expect("document.querySelectorAll('.cat').length", 4)
+        try await expect("document.getElementById('t-sub').textContent", "Spende jetzt")
+        try await expect("document.getElementById('test-banner').classList.contains('show')", true)
     }
 
     func testDonationFlowStartsPaymentAndMapsFailureToScreen() async throws {
@@ -105,8 +118,8 @@ final class WebUIBridgeTests: XCTestCase {
         // choose category Zakat, amount 20 € → confirm warning
         try await js("document.querySelectorAll('.cat')[2].click()")
         try await js("document.querySelectorAll('.amt')[2].click()")
-        XCTAssertEqual(try await js("document.getElementById('confirm-modal').classList.contains('open')") as? Bool, true)
-        XCTAssertEqual(try await js("document.getElementById('confirm-amount').textContent") as? String, "20 €")
+        try await expect("document.getElementById('confirm-modal').classList.contains('open')", true)
+        try await expect("document.getElementById('confirm-amount').textContent", "20 €")
         try await js("document.getElementById('btn-confirm-yes').click()")
         try await waitUntil("document.getElementById('screen-sending').classList.contains('active')")
         // the bridge delivered the call to the native host
@@ -159,19 +172,19 @@ final class WebUIBridgeTests: XCTestCase {
         try await load(KioskSchemeHandler.kioskURL)
         try await waitUntil("document.querySelectorAll('.amt').length === 6")
         try await js("document.querySelector('.lang-item[data-lang=\"ar\"]').click()")
-        XCTAssertEqual(try await js("document.documentElement.dir") as? String, "rtl")
-        XCTAssertEqual(try await js("document.documentElement.lang") as? String, "ar")
-        XCTAssertEqual(try await js("document.getElementById('t-sub').textContent") as? String, "تبرع الآن")
-        XCTAssertEqual(try await js("document.getElementById('btn-custom').textContent") as? String, "مبلغ آخر")
+        try await expect("document.documentElement.dir", "rtl")
+        try await expect("document.documentElement.lang", "ar")
+        try await expect("document.getElementById('t-sub').textContent", "تبرع الآن")
+        try await expect("document.getElementById('btn-custom').textContent", "مبلغ آخر")
         try await js("document.querySelector('.lang-item[data-lang=\"de\"]').click()")
-        XCTAssertEqual(try await js("document.documentElement.dir") as? String, "ltr")
+        try await expect("document.documentElement.dir", "ltr")
     }
 
     func testPinGateCallsNativeOnlyWithTheEnteredPin() async throws {
         try await load(KioskSchemeHandler.kioskURL)
         try await waitUntil("document.querySelectorAll('.amt').length === 6")
         try await js("for (let i = 0; i < 5; i++) document.getElementById('logo').click();")
-        XCTAssertEqual(try await js("document.getElementById('pin-modal').classList.contains('open')") as? Bool, true)
+        try await expect("document.getElementById('pin-modal').classList.contains('open')", true)
         try await js("['1','1','1','1'].forEach(k => [...document.querySelectorAll('#pin-keypad .key')].find(b => b.textContent === k).click()); document.getElementById('btn-pin-ok').click();")
         try await waitUntil("document.getElementById('pin-error').textContent !== ''")
         XCTAssertEqual(host.opened, ["1111"])
@@ -183,8 +196,8 @@ final class WebUIBridgeTests: XCTestCase {
     func testSettingsPageSavesThroughTheBridge() async throws {
         try await load(KioskSchemeHandler.settingsURL)
         try await waitUntil("document.getElementById('org-name').value !== ''")
-        XCTAssertEqual(try await js("getComputedStyle(document.querySelector('.android-only')).display") as? String, "none")
-        XCTAssertNotEqual(try await js("getComputedStyle(document.querySelector('.ios-only')).display") as? String, "none")
+        try await expect("getComputedStyle(document.querySelector('.android-only')).display", "none")
+        try await expectNot("getComputedStyle(document.querySelector('.ios-only')).display", "none")
         try await js("document.getElementById('org-name').value = 'Test Moschee'; document.getElementById('btn-save').click();")
         try await waitUntil("document.getElementById('save-msg').textContent.includes('Gespeichert')")
         XCTAssertEqual((host.store.load()["org"] as? [String: Any])?["name"] as? String, "Test Moschee")
