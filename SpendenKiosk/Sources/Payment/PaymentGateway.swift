@@ -78,9 +78,9 @@ final class SumUpGateway: PaymentGateway {
 
     func prepare(completion: @escaping (Bool, Error?) -> Void) {
         guard didSetup else { completion(false, nil); return }
-        SumUpSDK.prepareForCheckout { success, error in
+        SumUpSDK.prepare(forCheckout: { success, error in
             DispatchQueue.main.async { completion(success, error) }
-        }
+        })
     }
 
     func checkout(_ request: PaymentRequest, from host: UIViewController,
