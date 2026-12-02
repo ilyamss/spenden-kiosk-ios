@@ -109,7 +109,7 @@ function applyTheme() {
 // -------------------------------------------------------------- flags / language
 function makeFlag(lang) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  s.setAttribute('class', 'flag'); s.setAttribute('preserveAspectRatio', 'none');
+  s.setAttribute('class', 'flag'); s.setAttribute('preserveAspectRatio', 'none'); s.setAttribute('aria-hidden', 'true');
   if (lang === 'de') { s.setAttribute('viewBox', '0 0 5 3'); s.innerHTML = '<rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#DD0000"/><rect y="2" width="5" height="1" fill="#FFCE00"/>'; }
   else if (lang === 'en') { s.setAttribute('viewBox', '0 0 60 30'); s.innerHTML = '<rect width="60" height="30" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#C8102E" stroke-width="2"/><path d="M30,0 V30 M0,15 H60" stroke="#fff" stroke-width="10"/><path d="M30,0 V30 M0,15 H60" stroke="#C8102E" stroke-width="6"/>'; }
   else { s.setAttribute('viewBox', '0 0 5 3'); s.innerHTML = '<rect width="5" height="3" fill="#0f3d33"/><text x="2.5" y="2.25" text-anchor="middle" font-size="2.2" fill="#fff" font-weight="700">ع</text>'; }
@@ -119,7 +119,7 @@ function langs() { const l = (config.languages || LANG_ORDER).filter((x) => UI[x
 function buildLangMenu() {
   const menu = $('lang-menu'); menu.replaceChildren();
   langs().forEach((lang) => {
-    const b = document.createElement('button'); b.className = 'lang-item'; b.dataset.lang = lang;
+    const b = document.createElement('button'); b.className = 'lang-item'; b.dataset.lang = lang; b.setAttribute('aria-label', UI[lang].name);
     const n = document.createElement('span'); n.textContent = UI[lang].name;
     b.append(makeFlag(lang), n);
     b.addEventListener('click', (e) => { e.stopPropagation(); menu.classList.remove('open'); applyLang(lang); });
@@ -133,7 +133,7 @@ function applyLang(lang) {
   const i = L();
   const tx = (config.texts && config.texts[currentLang]) || {};
   document.documentElement.lang = currentLang; document.documentElement.dir = i.dir;
-  $('lang-flag').replaceChildren(makeFlag(currentLang)); $('lang-name').textContent = i.name;
+  $('lang-flag').replaceChildren(makeFlag(currentLang)); $('lang-name').textContent = i.name; $('lang-btn').setAttribute('aria-label', i.name);
   document.querySelectorAll('.lang-item').forEach((el) => el.classList.toggle('active', el.dataset.lang === currentLang));
   $('t-title').textContent = tx.title || ''; $('t-sub').textContent = tx.subtitle || '';
   $('t-hadith-ar').textContent = tx.hadithArabic || ''; $('t-hadith').textContent = currentLang === 'ar' ? '' : (tx.hadithText || '');

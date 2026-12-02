@@ -55,6 +55,7 @@ final class ConfigStore {
 
     func reset() {
         defaults.removeObject(forKey: configKey)
+        defaults.removeObject(forKey: pinKey)
         keychain.delete("pinHash")
     }
 
@@ -62,9 +63,17 @@ final class ConfigStore {
     var affiliateKeyOverride: String { (load()["affiliateKey"] as? String ?? "").trimmingCharacters(in: .whitespaces) }
 
     // MARK: PIN
+    // The hash goes to the Keychain; if the Keychain is unavailable (unsigned simulator builds on CI
+    // return errSecMissingEntitlement) the hash is kept in UserDefaults instead — still never the PIN itself.
+
+    private let pinKey = "kiosk.pinHash"
+
+    private func storedPinHash() -> String? {
+        keychain.read("pinHash") ?? defaults.string(forKey: pinKey)
+    }
 
     func checkPin(_ pin: String) -> Bool {
-        if let stored = keychain.read("pinHash") { return stored == hash(pin) }
+        if let stored = storedPinHash() { return stored == hash(pin) }
         let fallback = defaultConfig()["pin"] as? String ?? "1234"
         return pin == fallback
     }
@@ -72,10 +81,16 @@ final class ConfigStore {
     @discardableResult
     func setPin(_ pin: String) -> Bool {
         guard pin.count >= 4, pin.count <= 8, pin.allSatisfy(\.isNumber) else { return false }
-        return keychain.write("pinHash", value: hash(pin))
+        let h = hash(pin)
+        if keychain.write("pinHash", value: h) {
+            defaults.removeObject(forKey: pinKey)
+        } else {
+            defaults.set(h, forKey: pinKey)
+        }
+        return true
     }
 
-    var hasCustomPin: Bool { keychain.read("pinHash") != nil }
+    var hasCustomPin: Bool { storedPinHash() != nil }
 
     private func hash(_ pin: String) -> String {
         let digest = SHA256.hash(data: Data("kiosk:\(pin)".utf8))

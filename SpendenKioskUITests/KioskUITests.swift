@@ -99,11 +99,13 @@ final class KioskUITests: XCTestCase {
 
     func testLanguageSwitchToArabicAndEnglish() {
         button("Deutsch").tap()
+        XCTAssertTrue(button("العربية").waitForExistence(timeout: 3), "language menu open")
         button("العربية").tap()
         XCTAssertTrue(text("تبرع الآن").waitForExistence(timeout: 3), "Arabic subtitle")
         XCTAssertTrue(button("مبلغ آخر").exists)
         attachScreenshot("home-ar-rtl")
         button("العربية").tap()
+        XCTAssertTrue(button("English").waitForExistence(timeout: 3), "language menu open again")
         button("English").tap()
         XCTAssertTrue(text("Donate now").waitForExistence(timeout: 3))
         XCTAssertTrue(button("Other amount").exists)
