@@ -5,7 +5,7 @@ import PhotosUI
 /// Documents so the web UI can load it as /files/<name>. Logos stay PNG (transparency), slides JPEG.
 @MainActor
 final class ImageImporter: NSObject, PHPickerViewControllerDelegate {
-    enum Kind: String { case logo, slide }
+    enum Kind: String { case logo, slide, background }
 
     private let filesDirectory: URL
     private var pending: (kind: Kind, completion: (String?) -> Void)?
@@ -46,7 +46,12 @@ final class ImageImporter: NSObject, PHPickerViewControllerDelegate {
     func store(_ image: UIImage, kind: Kind) -> String? {
         let maxSide: CGFloat = kind == .logo ? 800 : 1920
         let scaled = Self.downscale(image, maxSide: maxSide)
-        let name = kind == .logo ? "logo-\(Int(Date().timeIntervalSince1970)).png" : "slide-\(UUID().uuidString.lowercased()).jpg"
+        let name: String
+        switch kind {
+        case .logo: name = "logo-\(Int(Date().timeIntervalSince1970)).png"
+        case .background: name = "bg-\(Int(Date().timeIntervalSince1970)).jpg"
+        case .slide: name = "slide-\(UUID().uuidString.lowercased()).jpg"
+        }
         let data = kind == .logo ? scaled.pngData() : scaled.jpegData(compressionQuality: 0.88)
         guard let data else { return nil }
         do {

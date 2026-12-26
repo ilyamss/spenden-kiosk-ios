@@ -34,6 +34,8 @@ final class WebUIBridgeTests: XCTestCase {
         func getDonations(limit: Int) -> String { "[]" }
         func donationTotals() -> String { "{\"todayCents\":0,\"allCents\":0,\"count\":0}" }
         func shareDonations() {}
+        var shared: [(String, String)] = []
+        func shareFile(name: String, base64: String, mime: String) { shared.append((name, mime)) }
         func appVersion() -> String { "1.0.0 (1)" }
         func platform() -> String { "ios" }
     }
@@ -108,7 +110,7 @@ final class WebUIBridgeTests: XCTestCase {
 
     func testKioskRendersConfigThroughThePromiseBridge() async throws {
         try await load(KioskSchemeHandler.kioskURL)
-        try await waitUntil("document.querySelectorAll('.amt').length === 6")
+        try await waitUntil("document.querySelectorAll('.amt').length === 7")
         try await expect("window.KioskNative && window.KioskNative.kind", "ios")
         try await expect("document.querySelectorAll('.cat').length", 4)
         try await expect("document.getElementById('t-sub').textContent", "Spende jetzt")
@@ -117,9 +119,9 @@ final class WebUIBridgeTests: XCTestCase {
 
     func testDonationFlowStartsPaymentAndMapsFailureToScreen() async throws {
         try await load(KioskSchemeHandler.kioskURL)
-        try await waitUntil("document.querySelectorAll('.amt').length === 6")
-        // choose category Zakat, amount 20 € → confirm warning
-        try await js("document.querySelectorAll('.cat')[2].click()")
+        try await waitUntil("document.querySelectorAll('.amt').length === 7")
+        // choose purpose Zakat, amount 20 € → confirm warning
+        try await js("document.querySelectorAll('.cat')[3].click()")
         try await js("document.querySelectorAll('.amt')[2].click()")
         try await expect("document.getElementById('confirm-modal').classList.contains('open')", true)
         try await expect("document.getElementById('confirm-amount').textContent", "20 €")
@@ -152,7 +154,7 @@ final class WebUIBridgeTests: XCTestCase {
 
     func testEveryFailureReasonHasAScreen() async throws {
         try await load(KioskSchemeHandler.kioskURL)
-        try await waitUntil("document.querySelectorAll('.amt').length === 6")
+        try await waitUntil("document.querySelectorAll('.amt').length === 7")
         let expectations: [(String, String)] = [
             ("notLoggedIn", "Kiosk nicht eingerichtet"), ("readerUnavailable", "Terminal nicht erreichbar"),
             ("noConnectivity", "Terminal nicht erreichbar"), ("timeout", "Terminal nicht erreichbar"),
@@ -173,7 +175,7 @@ final class WebUIBridgeTests: XCTestCase {
 
     func testArabicIsRightToLeftAndBackToGerman() async throws {
         try await load(KioskSchemeHandler.kioskURL)
-        try await waitUntil("document.querySelectorAll('.amt').length === 6")
+        try await waitUntil("document.querySelectorAll('.amt').length === 7")
         try await js("document.querySelector('.lang-item[data-lang=\"ar\"]').click()")
         try await expect("document.documentElement.dir", "rtl")
         try await expect("document.documentElement.lang", "ar")
@@ -185,7 +187,7 @@ final class WebUIBridgeTests: XCTestCase {
 
     func testPinGateCallsNativeOnlyWithTheEnteredPin() async throws {
         try await load(KioskSchemeHandler.kioskURL)
-        try await waitUntil("document.querySelectorAll('.amt').length === 6")
+        try await waitUntil("document.querySelectorAll('.amt').length === 7")
         try await js("for (let i = 0; i < 5; i++) document.getElementById('logo').click();")
         try await expect("document.getElementById('pin-modal').classList.contains('open')", true)
         try await js("['1','1','1','1'].forEach(k => [...document.querySelectorAll('#pin-keypad .key')].find(b => b.textContent === k).click()); document.getElementById('btn-pin-ok').click();")
@@ -280,15 +282,20 @@ final class SetupWizardTests: XCTestCase {
         // 4 amounts: add 15 and 1000
         try await js("[...document.querySelectorAll('#s-amount-chips .chip')].filter(c => c.textContent === '15 €' || c.textContent === '1000 €').forEach(c => c.click()); document.getElementById('btn-next').click();")
         try await waitUntil("document.querySelector('.step.on').dataset.step === '4'")
-        XCTAssertEqual(host.store.load()["amounts"] as? [Int], [5, 10, 15, 20, 50, 100, 500, 1000])
+        XCTAssertEqual(host.store.load()["amounts"] as? [Int], [5, 10, 15, 20, 50, 100, 200, 500, 1000])
         XCTAssertEqual(host.store.load()["maxAmount"] as? Int, 1000)
         // 5 columns → 4
         try await js("document.querySelector('.col-opt[data-cols=\"4\"]').click(); document.getElementById('btn-next').click();")
         try await waitUntil("document.querySelector('.step.on').dataset.step === '5'")
         XCTAssertEqual(host.store.load()["amountColumns"] as? Int, 4)
-        // 6 categories (keep), 7 SumUp + PIN → finish
-        try await js("document.getElementById('btn-next').click()")
+        // 6 design: round buttons, 7 slides (keep), 8 purposes (keep), 9 SumUp + PIN → finish
+        try await js("document.getElementById('s-shape-round').click(); document.getElementById('btn-next').click();")
         try await waitUntil("document.querySelector('.step.on').dataset.step === '6'")
+        XCTAssertEqual(host.store.load()["buttonShape"] as? String, "round")
+        try await js("document.getElementById('btn-next').click()")
+        try await waitUntil("document.querySelector('.step.on').dataset.step === '7'")
+        try await js("document.getElementById('btn-next').click()")
+        try await waitUntil("document.querySelector('.step.on').dataset.step === '8'")
         try await js("document.getElementById('s-pin').value = '2468'; document.getElementById('s-pin2').value = '2468'; document.getElementById('btn-next').click();")
         let deadline = Date().addingTimeInterval(3)
         while (host.store.load()["setupDone"] as? Bool) != true && Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }

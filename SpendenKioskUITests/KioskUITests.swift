@@ -12,7 +12,7 @@ final class KioskUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-uiTesting"]
         app.launch()
-        XCTAssertTrue(amount("20€").waitForExistence(timeout: 15), "kiosk home did not render")
+        XCTAssertTrue(amount("20 €").waitForExistence(timeout: 30), "kiosk home did not render")
     }
 
     private var web: XCUIElement { app.webViews.firstMatch }
@@ -30,10 +30,10 @@ final class KioskUITests: XCTestCase {
     // MARK: Home
 
     func testHomeShowsCategoriesAndAmounts() {
-        for cat in ["Moschee-Spende", "Neue Moschee", "Zakat", "Dienste & Gebühren"] {
+        for cat in ["Moscheekauf", "Allgemeine Spende", "Sadaqa", "Zakat"] {
             XCTAssertTrue(button(cat).exists, cat)
         }
-        for amt in ["5€", "10€", "20€", "50€", "100€", "500€"] {
+        for amt in ["5 €", "10 €", "20 €", "50 €", "100 €", "200 €", "500 €"] {
             XCTAssertTrue(amount(amt).exists, amt)
         }
         XCTAssertTrue(button("Anderer Betrag").exists)
@@ -45,7 +45,7 @@ final class KioskUITests: XCTestCase {
 
     func testDonationSucceedsInTestMode() {
         button("Zakat").tap()
-        amount("20€").tap()
+        amount("20 €").tap()
         XCTAssertTrue(button("Jetzt spenden").waitForExistence(timeout: 3), "confirm warning")
         XCTAssertTrue(text("20 €").exists)
         button("Jetzt spenden").tap()
@@ -53,15 +53,15 @@ final class KioskUITests: XCTestCase {
         XCTAssertTrue(text("Baraka Allahu Feek").waitForExistence(timeout: 10), "test-mode payment completes")
         attachScreenshot("success")
         // success screen auto-returns home (successMs = 2.5 s under -uiTesting)
-        XCTAssertTrue(amount("20€").waitForExistence(timeout: 10))
+        XCTAssertTrue(amount("20 €").waitForExistence(timeout: 10))
     }
 
     func testConfirmCancelReturnsHomeWithoutPayment() {
-        amount("50€").tap()
+        amount("50 €").tap()
         XCTAssertTrue(button("Abbrechen").waitForExistence(timeout: 3))
         button("Abbrechen").tap()
         XCTAssertFalse(text("Zahlung am Terminal").waitForExistence(timeout: 1))
-        XCTAssertTrue(amount("50€").isHittable)
+        XCTAssertTrue(amount("50 €").isHittable)
     }
 
     func testCustomAmountKeypadLimits() {
@@ -69,7 +69,7 @@ final class KioskUITests: XCTestCase {
         XCTAssertTrue(text("Betrag eingeben (€)").waitForExistence(timeout: 3))
         for key in ["9", "9", "9", "9"] { button(key).tap() }
         button("OK").tap()
-        XCTAssertTrue(text("Bitte einen Betrag zwischen 1 € und 500 € eingeben.").waitForExistence(timeout: 2))
+        XCTAssertTrue(text("Bitte einen Betrag zwischen 1 € und 1000 € eingeben.").waitForExistence(timeout: 2))
         button("C").tap()
         for key in ["7", "5"] { button(key).tap() }
         button("OK").tap()
@@ -92,7 +92,7 @@ final class KioskUITests: XCTestCase {
         XCTAssertTrue(text("Einstellungen – Spenden-Kiosk").waitForExistence(timeout: 5))
         attachScreenshot("settings")
         button("← Zurück zum Kiosk").tap()
-        XCTAssertTrue(amount("20€").waitForExistence(timeout: 5))
+        XCTAssertTrue(amount("20 €").waitForExistence(timeout: 5))
     }
 
     // MARK: Languages / RTL
@@ -143,12 +143,16 @@ final class SetupWizardUITests: XCTestCase {
         next.tap()                                                              // → columns
         XCTAssertTrue(web.staticTexts["Anordnung"].waitForExistence(timeout: 3))
         web.staticTexts["4 Spalten – viele Beträge"].firstMatch.tap()
-        next.tap()                                                              // → categories
-        XCTAssertTrue(web.staticTexts["Kategorien"].waitForExistence(timeout: 3))
+        next.tap()                                                              // → design
+        XCTAssertTrue(web.staticTexts["Design"].waitForExistence(timeout: 3))
+        next.tap()                                                              // → slider images
+        XCTAssertTrue(web.staticTexts["Bilder (Slider)"].waitForExistence(timeout: 3))
+        next.tap()                                                              // → purposes
+        XCTAssertTrue(web.staticTexts["Spendenzweck"].waitForExistence(timeout: 3))
         next.tap()                                                              // → SumUp + PIN
         XCTAssertTrue(web.staticTexts["SumUp verbinden"].waitForExistence(timeout: 3))
         web.buttons["Fertig – Kiosk starten"].firstMatch.tap()
-        XCTAssertTrue(web.buttons["15€"].waitForExistence(timeout: 10), "kiosk shows the chosen amounts")
+        XCTAssertTrue(web.buttons["15 €"].waitForExistence(timeout: 10), "kiosk shows the chosen amounts")
         XCTAssertTrue(web.staticTexts["TESTMODUS – es wird kein Geld abgebucht"].exists, "no SumUp login → test mode")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "after-wizard-4-columns"; shot.lifetime = .keepAlways; add(shot)
     }

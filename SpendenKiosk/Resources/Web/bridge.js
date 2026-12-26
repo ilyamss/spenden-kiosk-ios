@@ -17,12 +17,14 @@
  *   Kiosk_onResult(kind, json)        kind: 'payment' | 'login' | 'logout' | 'reader'
  *   Kiosk_onImagePicked(kind, path)   kind: 'logo' | 'slide'; path '' when cancelled
  *   Kiosk_onBack()                    hardware/system back while on the settings page
+ *
+ * shareFile(name, base64, mime) hands generated report bytes (xlsx/pdf) to the platform share sheet.
  */
 (function () {
   const METHODS = [
     'getConfig', 'saveConfig', 'checkPin', 'setPin', 'hasCustomPin', 'openSettings', 'openSetup', 'exitSettings',
     'pickImage', 'deleteFile', 'startPayment', 'prepareReader', 'sumupLogin', 'sumupLogout', 'sumupStatus',
-    'openReaderPage', 'getDonations', 'donationTotals', 'shareDonations', 'appVersion', 'platform',
+    'openReaderPage', 'getDonations', 'donationTotals', 'shareDonations', 'shareFile', 'appVersion', 'platform',
   ];
   let impl = null;
   if (window.Kiosk && typeof window.Kiosk.getConfig === 'function') {

@@ -11,21 +11,41 @@
     "address": "Eisenstraße 51, 44145 Dortmund",
     "logo": "/assets/kiosk/logo-default.png"
   },
-  "buttonColor": "green",
+  "buttonColor": "#1e3a8a",
   "amounts": [
     5,
     10,
     20,
     50,
     100,
+    200,
     500
   ],
   "minAmount": 1,
   "maxAmount": 1000,
   "slideSeconds": 6,
   "slides": [
-    "/assets/kiosk/01-moscheekauf.jpg",
-    "/assets/kiosk/02-spende.jpg"
+    {
+      "src": "/assets/kiosk/01-mosque.jpg",
+      "title": {
+        "de": "Jede Spende zählt",
+        "en": "Every donation counts",
+        "ar": "كل تبرع له قيمة"
+      },
+      "text": {
+        "de": "Für unsere Gemeinde in Dortmund",
+        "en": "For our community in Dortmund",
+        "ar": "من أجل جماعتنا في دورتموند"
+      },
+      "note": {
+        "de": "Gemeinsam bauen wir die Zukunft",
+        "en": "Together we build the future",
+        "ar": "معا نبني المستقبل"
+      }
+    },
+    {
+      "src": "/assets/kiosk/02-spende.jpg"
+    }
   ],
   "defaultLanguage": "de",
   "languages": [
@@ -70,23 +90,33 @@
   },
   "categories": [
     {
-      "id": "masjid",
-      "enabled": true,
-      "icon": "mosque",
-      "label": {
-        "de": "Moschee-Spende",
-        "en": "Mosque donation",
-        "ar": "التبرع للمسجد"
-      }
-    },
-    {
       "id": "newmosque",
       "enabled": true,
       "icon": "build",
       "label": {
-        "de": "Neue Moschee",
-        "en": "New mosque",
-        "ar": "المسجد الجديد"
+        "de": "Moscheekauf",
+        "en": "Mosque purchase",
+        "ar": "شراء المسجد"
+      }
+    },
+    {
+      "id": "masjid",
+      "enabled": true,
+      "icon": "mosque",
+      "label": {
+        "de": "Allgemeine Spende",
+        "en": "General donation",
+        "ar": "تبرع عام"
+      }
+    },
+    {
+      "id": "sadaqa",
+      "enabled": true,
+      "icon": "heart",
+      "label": {
+        "de": "Sadaqa",
+        "en": "Sadaqah",
+        "ar": "صدقة"
       }
     },
     {
@@ -101,22 +131,12 @@
     },
     {
       "id": "services",
-      "enabled": true,
+      "enabled": false,
       "icon": "services",
       "label": {
         "de": "Dienste & Gebühren",
         "en": "Services",
         "ar": "الخدمات"
-      }
-    },
-    {
-      "id": "sadaqa",
-      "enabled": false,
-      "icon": "heart",
-      "label": {
-        "de": "Sadaqa",
-        "en": "Sadaqah",
-        "ar": "صدقة"
       }
     },
     {
@@ -155,5 +175,14 @@
     "en": {},
     "ar": {}
   },
-  "amountColumns": 3
+  "amountColumns": 2,
+  "buttonTextColor": "#ffffff",
+  "accentColor": "#c9a24a",
+  "buttonShape": "square",
+  "textColor": "#1a2238",
+  "background": {
+    "color": "#f7f3ea",
+    "image": ""
+  },
+  "maxSlides": 5
 }

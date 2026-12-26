@@ -2,7 +2,7 @@
 
 const UI = {
   de: {
-    dir: 'ltr', name: 'Deutsch', support: 'Support', otherAmount: 'Anderer Betrag', projects: 'Die Moschee-Projekte',
+    dir: 'ltr', name: 'Deutsch', code: 'DE', support: 'Hilfe & Support', otherAmount: 'Anderer Betrag', projects: 'Die Moschee-Projekte', chooseAmount: 'Spendenbetrag wählen', terminal: 'Spenden-Terminal',
     sentTitle: 'Zahlung am Terminal', sentSub: 'Bitte Karte oder Smartphone an das Kartenterminal halten.',
     successTitle: 'Baraka Allahu Feek', successSub: 'Ihre Spende wurde erfolgreich abgeschlossen. Vielen Dank!',
     retryTitle: 'Erneut versuchen', retrySub: 'Zahlung nicht abgeschlossen. Bitte erneut versuchen.',
@@ -17,7 +17,7 @@ const UI = {
     pinWrong: 'Falsche PIN',
   },
   en: {
-    dir: 'ltr', name: 'English', support: 'Support', otherAmount: 'Other amount', projects: 'Mosque projects',
+    dir: 'ltr', name: 'English', code: 'EN', support: 'Help & Support', otherAmount: 'Other amount', projects: 'Mosque projects', chooseAmount: 'Choose an amount', terminal: 'Donation terminal',
     sentTitle: 'Payment on the terminal', sentSub: 'Please tap your card or phone on the card terminal.',
     successTitle: 'Baraka Allahu Feek', successSub: 'Your donation was successful. Thank you!',
     retryTitle: 'Try again', retrySub: 'Payment not completed. Please try again.',
@@ -32,7 +32,7 @@ const UI = {
     pinWrong: 'Wrong PIN',
   },
   ar: {
-    dir: 'rtl', name: 'العربية', support: 'تواصل معنا', otherAmount: 'مبلغ آخر', projects: 'مشاريع المسجد',
+    dir: 'rtl', name: 'العربية', code: 'AR', support: 'مساعدة ودعم', otherAmount: 'مبلغ آخر', projects: 'مشاريع المسجد', chooseAmount: 'اختر مبلغ التبرع', terminal: 'جهاز التبرع',
     sentTitle: 'الدفع على الجهاز', sentSub: 'المرجو تقريب البطاقة أو الهاتف من جهاز الدفع.',
     successTitle: 'بارك الله فيك', successSub: 'تم استلام تبرعك بنجاح. جزاك الله خيرا',
     retryTitle: 'أعد المحاولة', retrySub: 'لم يتم إتمام الدفع. يمكنك المحاولة مرة أخرى.',
@@ -48,7 +48,8 @@ const UI = {
   },
 };
 const LANG_ORDER = ['de', 'en', 'ar'];
-const THEMES = { green: '#0f3d33', gold: '#a8740f', orange: '#d0640a', blue: '#1e3a8a', red: '#7a1029' };
+const THEMES = { navy: '#1e3a8a', green: '#0f3d33', gold: '#a8740f', orange: '#d0640a', blue: '#1d4ed8', red: '#7a1029', black: '#1f2937' };
+const DEFAULT_THEME = { buttonColor: '#1e3a8a', buttonTextColor: '#ffffff', accentColor: '#c9a24a', buttonShape: 'square', backgroundColor: '#f7f3ea', textColor: '#1a2238' };
 const ICONS = {
   mosque: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 21V12h16v9"/><path d="M8 21v-5a4 4 0 0 1 8 0v5"/><path d="M6 12c0-4 3-6 6-8 3 2 6 4 6 8"/><path d="M12 2v2"/></svg>',
   build: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/><path d="M12 4V2"/></svg>',
@@ -98,12 +99,21 @@ function t(key) {
 
 // -------------------------------------------------------------- theme
 function hexToRgb(h) { const i = parseInt(h.slice(1), 16); return [(i >> 16) & 255, (i >> 8) & 255, i & 255]; }
+function colorOf(v, fallback) { const c = v || fallback; const hex = THEMES[c] || (/^#[0-9a-fA-F]{6}$/.test(c) ? c : fallback); return hex; }
+function shade(hex, f) { const [r, g, b] = hexToRgb(hex); return `rgb(${Math.round(r * f)}, ${Math.round(g * f)}, ${Math.round(b * f)})`; }
+/** Theme from config: button colour/text, accent (gold), shape, background colour or image. */
 function applyTheme() {
-  const c = config.buttonColor || 'green';
-  const hex = THEMES[c] || (/^#[0-9a-fA-F]{6}$/.test(c) ? c : THEMES.green);
-  const [r, g, b] = hexToRgb(hex);
-  document.documentElement.style.setProperty('--btn', `rgb(${r}, ${g}, ${b})`);
-  document.documentElement.style.setProperty('--btn-shadow', `rgba(${r}, ${g}, ${b}, 0.3)`);
+  const root = document.documentElement.style;
+  const btn = colorOf(config.buttonColor, DEFAULT_THEME.buttonColor);
+  root.setProperty('--btn', btn); root.setProperty('--btn-2', shade(btn, 0.72));
+  root.setProperty('--btn-text', colorOf(config.buttonTextColor, DEFAULT_THEME.buttonTextColor));
+  root.setProperty('--accent', colorOf(config.accentColor, DEFAULT_THEME.accentColor));
+  root.setProperty('--ink', colorOf(config.textColor, DEFAULT_THEME.textColor));
+  const bg = config.background || {};
+  root.setProperty('--bg', colorOf(bg.color, DEFAULT_THEME.backgroundColor));
+  document.body.dataset.shape = config.buttonShape === 'round' ? 'round' : 'square';
+  if (bg.image) { document.body.style.backgroundImage = `url("${bg.image}")`; document.body.classList.add('has-bg-image'); }
+  else { document.body.style.backgroundImage = ''; document.body.classList.remove('has-bg-image'); }
 }
 
 // -------------------------------------------------------------- flags / language
@@ -117,27 +127,27 @@ function makeFlag(lang) {
 }
 function langs() { const l = (config.languages || LANG_ORDER).filter((x) => UI[x]); return l.length ? l : ['de']; }
 function buildLangMenu() {
-  const menu = $('lang-menu'); menu.replaceChildren();
+  const seg = $('lang-seg'); seg.replaceChildren();
   langs().forEach((lang) => {
     const b = document.createElement('button'); b.className = 'lang-item'; b.dataset.lang = lang; b.setAttribute('aria-label', UI[lang].name);
-    const n = document.createElement('span'); n.textContent = UI[lang].name;
+    const n = document.createElement('span'); n.textContent = UI[lang].code;
     b.append(makeFlag(lang), n);
-    b.addEventListener('click', (e) => { e.stopPropagation(); menu.classList.remove('open'); applyLang(lang); });
-    menu.append(b);
+    b.addEventListener('click', () => applyLang(lang));
+    seg.append(b);
   });
-  $('lang-btn').addEventListener('click', (e) => { e.stopPropagation(); if (langs().length > 1) menu.classList.toggle('open'); });
-  document.addEventListener('click', () => menu.classList.remove('open'));
+  seg.style.visibility = langs().length > 1 ? 'visible' : 'hidden';
 }
 function applyLang(lang) {
   currentLang = UI[lang] ? lang : 'de';
   const i = L();
   const tx = (config.texts && config.texts[currentLang]) || {};
   document.documentElement.lang = currentLang; document.documentElement.dir = i.dir;
-  $('lang-flag').replaceChildren(makeFlag(currentLang)); $('lang-name').textContent = i.name; $('lang-btn').setAttribute('aria-label', i.name);
   document.querySelectorAll('.lang-item').forEach((el) => el.classList.toggle('active', el.dataset.lang === currentLang));
+  $('t-choose').textContent = t('chooseAmount'); $('topline-text').textContent = t('terminal') + ((config.org && config.org.name) ? ' · ' + config.org.name : '');
   $('t-title').textContent = tx.title || ''; $('t-sub').textContent = tx.subtitle || '';
   $('t-hadith-ar').textContent = tx.hadithArabic || ''; $('t-hadith').textContent = currentLang === 'ar' ? '' : (tx.hadithText || '');
-  $('support-btn').textContent = t('support'); $('btn-custom').textContent = t('otherAmount'); $('btn-projects').textContent = t('projects');
+  $('support-label').textContent = t('support'); const cb = $('btn-custom'); if (cb) cb.querySelector('span').textContent = t('otherAmount');
+  $('btn-projects').textContent = ((config.projects && config.projects[currentLang]) || []).length ? t('projects') : '';
   $('t-sent-title').textContent = t('sentTitle'); $('t-sent-sub').textContent = t('sentSub');
   $('t-success-title').textContent = t('successTitle'); $('t-success-sub').textContent = t('successSub');
   $('t-retry-title').textContent = t(retryKind + 'Title'); $('t-retry-sub').textContent = t(retryKind + 'Sub');
@@ -148,7 +158,7 @@ function applyLang(lang) {
   $('test-banner').textContent = t('testMode');
   $('t-confirm-title').textContent = t('confirmTitle'); $('t-confirm-warn').textContent = t('confirmWarn');
   $('btn-confirm-yes').textContent = t('confirmYes'); $('btn-confirm-no').textContent = t('confirmNo');
-  renderCats(); renderProjects();
+  renderCats(); renderProjects(); renderCaptions();
   if (currentCat) { $('sending-cat').textContent = catLabel(currentCat); $('confirm-cat').textContent = catLabel(currentCat); }
   if (slider.imgs.length) showSlide(slider.index);
   if ($('custom-error').textContent) showCustomError();
@@ -174,13 +184,19 @@ function renderCats() {
 // -------------------------------------------------------------- amounts / support / projects
 function renderAmounts() {
   const box = $('amounts'); box.replaceChildren();
-  const cols = [2, 3, 4].includes(Number(config.amountColumns)) ? Number(config.amountColumns) : 3;
+  const cols = [2, 3, 4].includes(Number(config.amountColumns)) ? Number(config.amountColumns) : 2;
   document.documentElement.style.setProperty('--amt-cols', cols);
   box.dataset.cols = cols;
   (config.amounts || []).forEach((a) => {
-    const b = document.createElement('button'); b.className = 'amt'; b.textContent = `${a}€`;
+    const b = document.createElement('button'); b.className = 'amt'; b.textContent = `${a} €`;
     b.addEventListener('click', () => askConfirm(a)); box.append(b);
   });
+  const c = document.createElement('button'); c.className = 'custom-btn'; c.id = 'btn-custom';
+  const label = document.createElement('span'); label.textContent = t('otherAmount');
+  c.append(label);
+  c.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>');
+  c.addEventListener('click', () => { if (busy) return; customStr = ''; $('custom-error').textContent = ''; updateCustomDisplay(); openModal('custom-modal'); });
+  box.append(c);
 }
 function renderSupport() {
   const s = config.support || {};
@@ -195,13 +211,16 @@ function renderProjects() {
 function renderOrg() {
   const o = config.org || {};
   $('logo').src = o.logo || 'logo-default.png';
-  const f = $('footer-text'); f.replaceChildren();
-  if (o.name) { const b = document.createElement('b'); b.textContent = o.name; f.append(b); }
-  if (o.address) f.append((o.name ? ' · ' : '') + o.address);
+  $('footer-text').textContent = o.address || '';
 }
 
 // -------------------------------------------------------------- slider
-const slider = { imgs: [], index: 0, timer: null };
+const slider = { imgs: [], index: 0, timer: null, items: [] };
+function slideItems() {
+  const max = Math.max(1, Math.min(10, Number(config.maxSlides) || 5));
+  return (config.slides || []).map((x) => (typeof x === 'string' ? { src: x } : x)).filter((x) => x && x.src).slice(0, max);
+}
+function capText(v) { if (!v) return ''; if (typeof v === 'string') return v; return v[currentLang] || v.de || v.en || ''; }
 function showSlide(i) {
   const n = slider.imgs.length; if (!n) return;
   slider.index = (i + n) % n;
@@ -211,20 +230,33 @@ function showSlide(i) {
 }
 function restartSlideTimer() {
   clearInterval(slider.timer);
-  if (slider.imgs.length > 1) slider.timer = setInterval(() => showSlide(slider.index + 1), (config.slideSeconds || 6) * 1000);
+  if (slider.imgs.length > 1) slider.timer = setInterval(() => showSlide(slider.index + 1), Math.max(2, Number(config.slideSeconds) || 6) * 1000);
+}
+function renderCaptions() {
+  document.querySelectorAll('.slide').forEach((el, k) => {
+    const it = slider.items[k]; if (!it) return;
+    const title = capText(it.title), text = capText(it.text), note = capText(it.note);
+    const cap = el.querySelector('.caption');
+    el.classList.toggle('captioned', !!(title || text || note));
+    cap.querySelector('.c-title').textContent = title; cap.querySelector('.c-text').textContent = text; cap.querySelector('.c-note').textContent = note;
+  });
 }
 function loadSlides() {
-  const list = (config.slides || []).filter(Boolean);
+  const items = slideItems();
   const wrap = $('slider');
-  if (!list.length) { wrap.style.display = 'none'; return; }
+  if (!items.length) { wrap.style.display = 'none'; return; }
   wrap.style.display = '';
-  const box = $('slides'), dots = $('dots'); box.replaceChildren(); dots.replaceChildren(); slider.imgs = [];
-  list.forEach((src) => {
-    const img = document.createElement('img'); img.alt = ''; img.draggable = false; img.src = src; box.append(img); slider.imgs.push(img);
+  const box = $('slides'), dots = $('dots'); box.replaceChildren(); dots.replaceChildren(); slider.imgs = []; slider.items = items;
+  items.forEach((it) => {
+    const el = document.createElement('div'); el.className = 'slide';
+    const img = document.createElement('img'); img.alt = ''; img.draggable = false; img.src = it.src; el.append(img); slider.imgs.push(img);
+    const cap = document.createElement('div'); cap.className = 'caption';
+    cap.innerHTML = '<div class="c-title"></div><div class="c-text"></div><div class="c-note"></div>';
+    el.append(cap); box.append(el);
     const d = document.createElement('span'); d.className = 'dot'; dots.append(d);
   });
-  dots.style.display = list.length < 2 ? 'none' : '';
-  showSlide(0); restartSlideTimer();
+  dots.style.display = items.length < 2 ? 'none' : '';
+  renderCaptions(); showSlide(0); restartSlideTimer();
   let startX = null;
   wrap.onpointerdown = (e) => { startX = e.clientX; };
   wrap.onpointerup = (e) => {
@@ -257,7 +289,7 @@ function bumpIdle() {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
     if (busy) return bumpIdle();
-    closeAllModals(); $('lang-menu').classList.remove('open');
+    closeAllModals();
     if ($('screen-home').classList.contains('active')) applyLang(config.defaultLanguage || 'de');
     else goHome();
   }, HOME_IDLE_MS);
@@ -322,7 +354,6 @@ buildKeypad('keypad', (k) => {
   else if (customStr.length < maxLen && (customStr !== '' || k !== '0')) customStr += k;
   updateCustomDisplay();
 });
-$('btn-custom').addEventListener('click', () => { if (busy) return; customStr = ''; $('custom-error').textContent = ''; updateCustomDisplay(); openModal('custom-modal'); });
 $('btn-close-custom').addEventListener('click', () => closeModal('custom-modal'));
 $('btn-confirm-custom').addEventListener('click', () => {
   const n = parseInt(customStr, 10);
@@ -334,7 +365,7 @@ $('btn-confirm-no').addEventListener('click', () => closeModal('confirm-modal'))
 $('btn-retry-now').addEventListener('click', () => { if (currentAmount) { busy = false; startPayment(currentAmount); } else goHome(); });
 $('btn-back-home').addEventListener('click', goHome);
 $('support-btn').addEventListener('click', () => openModal('support-modal'));
-$('btn-projects').addEventListener('click', () => openModal('projects-modal'));
+$('btn-projects').addEventListener('click', () => { if ($('btn-projects').textContent) openModal('projects-modal'); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // -------------------------------------------------------------- admin PIN (tap logo 5x)

@@ -2,14 +2,15 @@
 const native = window.KioskNative || null;   // see bridge.js — every method returns a Promise
 const $ = (id) => document.getElementById(id);
 let platform = 'web';
-const THEMES = { green: '#0f3d33', gold: '#a8740f', orange: '#d0640a', blue: '#1e3a8a', red: '#7a1029' };
+const THEMES = { navy: '#1e3a8a', green: '#0f3d33', gold: '#a8740f', orange: '#d0640a', blue: '#1d4ed8', red: '#7a1029', black: '#1f2937' };
+const HEX = /^#[0-9a-fA-F]{6}$/;
 const LANGS = { de: 'Deutsch', en: 'English', ar: 'العربية' };
 const PRESETS = [
-  { id: 'masjid', icon: 'mosque', label: { de: 'Moschee-Spende', en: 'Mosque donation', ar: 'التبرع للمسجد' } },
-  { id: 'newmosque', icon: 'build', label: { de: 'Neue Moschee', en: 'New mosque', ar: 'المسجد الجديد' } },
+  { id: 'newmosque', icon: 'build', label: { de: 'Moscheekauf', en: 'Mosque purchase', ar: 'شراء المسجد' } },
+  { id: 'masjid', icon: 'mosque', label: { de: 'Allgemeine Spende', en: 'General donation', ar: 'تبرع عام' } },
+  { id: 'sadaqa', icon: 'heart', label: { de: 'Sadaqa', en: 'Sadaqah', ar: 'صدقة' } },
   { id: 'zakat', icon: 'zakat', label: { de: 'Zakat', en: 'Zakah', ar: 'الزكاة' } },
   { id: 'services', icon: 'services', label: { de: 'Dienste & Gebühren', en: 'Services', ar: 'الخدمات' } },
-  { id: 'sadaqa', icon: 'heart', label: { de: 'Sadaqa', en: 'Sadaqah', ar: 'صدقة' } },
   { id: 'quran', icon: 'book', label: { de: 'Koranschule', en: 'Quran school', ar: 'مدرسة القرآن' } },
   { id: 'poor', icon: 'hands', label: { de: 'Bedürftige', en: 'The needy', ar: 'المحتاجون' } },
   { id: 'funeral', icon: 'funeral', label: { de: 'Bestattungen', en: 'Funerals', ar: 'الجنائز' } },
@@ -38,7 +39,7 @@ document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('clic
   document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab));
   if (b.dataset.tab === 'sumup') refreshSumup();
-  if (b.dataset.tab === 'donations') refreshDonations();
+  if (b.dataset.tab === 'dashboard') refreshDashboard();
 }));
 
 // ------------------------------------------------------------ general
@@ -52,6 +53,13 @@ function renderGeneral() {
     d.addEventListener('click', () => { cfg.buttonColor = k; $('color-custom').value = ''; renderGeneral(); }); sw.append(d);
   });
   $('color-custom').value = /^#/.test(cfg.buttonColor || '') ? cfg.buttonColor : '';
+  $('btn-text-color').value = cfg.buttonTextColor || '#ffffff';
+  if (![...$('btn-text-color').options].some((o) => o.value === $('btn-text-color').value)) $('btn-text-color').value = '#ffffff';
+  $('accent-color').value = cfg.accentColor || '#c9a24a';
+  $('btn-shape').value = cfg.buttonShape === 'round' ? 'round' : 'square';
+  cfg.background = cfg.background || {};
+  $('bg-color').value = cfg.background.color || '#f7f3ea';
+  $('bg-image-info').textContent = cfg.background.image ? 'Hintergrundbild gesetzt: ' + cfg.background.image.split('/').pop() : 'Kein Hintergrundbild – Farbe mit Muster.';
   const chips = $('lang-chips'); chips.replaceChildren();
   const active = cfg.languages || ['de', 'en', 'ar'];
   Object.entries(LANGS).forEach(([k, name]) => {
@@ -74,6 +82,8 @@ function renderGeneral() {
 }
 $('btn-logo').addEventListener('click', () => { if (native) native.pickImage('logo'); else alert('Nur in der App.'); });
 $('btn-logo-reset').addEventListener('click', () => { cfg.org = cfg.org || {}; cfg.org.logo = '/assets/kiosk/logo-default.png'; renderGeneral(); });
+$('btn-bg-pick').addEventListener('click', () => { if (native) native.pickImage('background'); else alert('Nur in der App.'); });
+$('btn-bg-clear').addEventListener('click', () => { cfg.background = cfg.background || {}; if (native && cfg.background.image && cfg.background.image.startsWith('/files/')) native.deleteFile(cfg.background.image); cfg.background.image = ''; renderGeneral(); });
 $('color-custom').addEventListener('input', (e) => { const v = e.target.value.trim(); if (/^#[0-9a-fA-F]{6}$/.test(v)) { cfg.buttonColor = v; document.querySelectorAll('.sw').forEach((s) => s.classList.remove('on')); } });
 
 // ------------------------------------------------------------ categories
@@ -161,24 +171,50 @@ function collectTexts() {
   cfg.projects[textLang] = $('t-projects').value.split('\n').map((s) => s.trim()).filter(Boolean);
 }
 
-// ------------------------------------------------------------ slides
+// ------------------------------------------------------------ slides (image + optional caption per language)
+let slideLang = 'de';
+function slideObjects() { cfg.slides = (cfg.slides || []).map((x) => (typeof x === 'string' ? { src: x } : x)).filter((x) => x && x.src); return cfg.slides; }
 function renderSlides() {
-  const g = $('slide-grid'); g.replaceChildren();
-  cfg.slides = cfg.slides || [];
-  cfg.slides.forEach((src, i) => {
-    const d = document.createElement('div'); d.className = 'slide';
-    const img = document.createElement('img'); img.src = src; d.append(img);
-    const x = document.createElement('button'); x.className = 'btn red sm'; x.textContent = '✕';
-    x.addEventListener('click', () => { cfg.slides.splice(i, 1); if (native && src.startsWith('/files/')) native.deleteFile(src); renderSlides(); });
-    d.append(x); g.append(d);
+  const tabs = $('slide-lang-tabs'); tabs.replaceChildren();
+  Object.entries(LANGS).forEach(([k, name]) => {
+    const c = document.createElement('div'); c.className = 'chip' + (slideLang === k ? ' on' : ''); c.textContent = name;
+    c.addEventListener('click', () => { slideLang = k; renderSlides(); }); tabs.append(c);
+  });
+  const list = $('slide-list'); list.replaceChildren();
+  const slides = slideObjects();
+  slides.forEach((sl, i) => {
+    const row = document.createElement('div'); row.className = 'slide-item';
+    const img = document.createElement('img'); img.src = sl.src; row.append(img);
+    const caps = document.createElement('div'); caps.className = 'caps';
+    [['title', 'Titel (gold)'], ['text', 'Text'], ['note', 'Zusatz']].forEach(([key, ph]) => {
+      const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = ph + ' – ' + LANGS[slideLang];
+      inp.value = (sl[key] && (typeof sl[key] === 'string' ? sl[key] : sl[key][slideLang])) || '';
+      if (slideLang === 'ar') inp.style.direction = 'rtl';
+      inp.addEventListener('input', () => { if (typeof sl[key] !== 'object' || !sl[key]) sl[key] = { de: typeof sl[key] === 'string' ? sl[key] : '' }; sl[key][slideLang] = inp.value; });
+      caps.append(inp);
+    });
+    row.append(caps);
+    const tools = document.createElement('div'); tools.className = 'tools';
+    const up = document.createElement('button'); up.className = 'btn light sm'; up.textContent = '▲'; up.disabled = i === 0;
+    up.addEventListener('click', () => { [slides[i - 1], slides[i]] = [slides[i], slides[i - 1]]; renderSlides(); });
+    const down = document.createElement('button'); down.className = 'btn light sm'; down.textContent = '▼'; down.disabled = i === slides.length - 1;
+    down.addEventListener('click', () => { [slides[i + 1], slides[i]] = [slides[i], slides[i + 1]]; renderSlides(); });
+    const del = document.createElement('button'); del.className = 'btn red sm'; del.textContent = '✕';
+    del.addEventListener('click', () => { slides.splice(i, 1); if (native && sl.src.startsWith('/files/')) native.deleteFile(sl.src); renderSlides(); });
+    tools.append(up, down, del); row.append(tools); list.append(row);
   });
   $('slide-sec').value = cfg.slideSeconds || 6;
+  $('slide-max').value = cfg.maxSlides || 5;
+  $('btn-slide-add').disabled = slides.length >= (cfg.maxSlides || 5);
+  $('btn-slide-add').textContent = slides.length >= (cfg.maxSlides || 5) ? `Maximum erreicht (${cfg.maxSlides || 5} Bilder)` : '+ Bild hinzufügen';
 }
+$('slide-max').addEventListener('change', () => { cfg.maxSlides = Math.min(10, Math.max(1, parseInt($('slide-max').value, 10) || 5)); renderSlides(); });
 $('btn-slide-add').addEventListener('click', () => { if (native) native.pickImage('slide'); else alert('Nur in der App.'); });
 window.Kiosk_onImagePicked = function (kind, path) {
   if (!path) return;
   if (kind === 'logo') { cfg.org = cfg.org || {}; cfg.org.logo = path; renderGeneral(); }
-  else { cfg.slides = cfg.slides || []; cfg.slides.push(path); renderSlides(); }
+  else if (kind === 'background') { cfg.background = cfg.background || {}; cfg.background.image = path; renderGeneral(); }
+  else { slideObjects().push({ src: path }); renderSlides(); }
   saveConfig();
 };
 
@@ -204,22 +240,120 @@ window.Kiosk_onResult = function (kind, json) {
   if (kind === 'login') { let r = {}; try { r = JSON.parse(json); } catch (e) {} if (!r.ok && r.message) alert('Anmeldung: ' + r.message); }
 };
 
-// ------------------------------------------------------------ donations
-function eur(c) { return (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 }) + ' €'; }
-async function refreshDonations() {
-  if (!native) return;
-  let t = {}; try { t = JSON.parse(await native.donationTotals()); } catch (e) {}
-  $('tot-today').textContent = eur(t.todayCents || 0); $('tot-all').textContent = eur(t.allCents || 0); $('tot-count').textContent = t.count || 0;
-  let rows = []; try { rows = JSON.parse(await native.getDonations(100)); } catch (e) {}
+// ------------------------------------------------------------ dashboard (admin, separate from the donation screen)
+function eur(c) { return (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; }
+let donations = [];          // all logged donations, newest first
+let dashPeriod = 'month';
+
+function purposeLabel(id) {
+  const c = (cfg.categories || []).find((x) => x.id === id);
+  return (c && c.label && (c.label.de || c.label.en)) || id || '–';
+}
+function periodRange(p, now = new Date()) {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (p === 'today') return { from: start.getTime(), to: Infinity, label: 'Heute' };
+  if (p === 'week') return { from: start.getTime() - 6 * 86400000, to: Infinity, label: 'Letzte 7 Tage' };
+  if (p === 'month') return { from: new Date(now.getFullYear(), now.getMonth(), 1).getTime(), to: Infinity, label: now.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) };
+  if (p === 'lastmonth') {
+    const a = new Date(now.getFullYear(), now.getMonth() - 1, 1), b = new Date(now.getFullYear(), now.getMonth(), 1);
+    return { from: a.getTime(), to: b.getTime(), label: a.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) };
+  }
+  return { from: 0, to: Infinity, label: 'Gesamt' };
+}
+function inPeriod(d, r) { return d.ts >= r.from && d.ts < r.to; }
+function realDonations(list) { return list.filter((d) => !d.test); }
+/** Sum/count overall and per purpose for a list of (real) donations. */
+function summarize(list) {
+  const byPurpose = new Map();
+  let sum = 0;
+  for (const d of list) {
+    sum += d.amountCents;
+    const e = byPurpose.get(d.category) || { id: d.category, count: 0, sum: 0 };
+    e.count++; e.sum += d.amountCents; byPurpose.set(d.category, e);
+  }
+  const rows = [...byPurpose.values()].sort((a, b) => b.sum - a.sum).map((e) => ({ ...e, label: purposeLabel(e.id), share: sum ? e.sum / sum : 0 }));
+  return { count: list.length, sum, rows };
+}
+async function loadDonations() {
+  if (!native) { donations = window.__demoDonations || []; return; }
+  try { donations = JSON.parse(await native.getDonations(50000)); } catch (e) { donations = []; }
+}
+async function refreshDashboard() {
+  await loadDonations();
+  const real = realDonations(donations);
+  const today = summarize(real.filter((d) => inPeriod(d, periodRange('today'))));
+  const month = summarize(real.filter((d) => inPeriod(d, periodRange('month'))));
+  const all = summarize(real);
+  $('tot-today').textContent = eur(today.sum); $('tot-today-n').textContent = `Heute · ${today.count} Spenden`;
+  $('tot-month').textContent = eur(month.sum); $('tot-month-n').textContent = `Dieser Monat · ${month.count} Spenden`;
+  $('tot-all').textContent = eur(all.sum); $('tot-all-n').textContent = `Gesamt · ${all.count} Spenden`;
+  renderPurposeTable();
   const tb = $('don-rows'); tb.replaceChildren();
-  rows.forEach((r) => {
+  donations.slice(0, 50).forEach((r) => {
     const tr = document.createElement('tr');
     const d = new Date(r.ts).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
-    [d, eur(r.amountCents) + (r.test ? ' (Test)' : ''), r.category || '', r.txCode || ''].forEach((v) => { const td = document.createElement('td'); td.textContent = v; tr.append(td); });
+    [d, eur(r.amountCents) + (r.test ? ' (Test)' : ''), purposeLabel(r.category), r.txCode || ''].forEach((v) => { const td = document.createElement('td'); td.textContent = v; tr.append(td); });
     tb.append(tr);
   });
 }
+function renderPurposeTable() {
+  const r = periodRange(dashPeriod);
+  const sel = summarize(realDonations(donations).filter((d) => inPeriod(d, r)));
+  const tb = $('dash-purpose'); tb.replaceChildren();
+  sel.rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    [row.label, String(row.count), eur(row.sum), Math.round(row.share * 100) + ' %'].forEach((v) => { const td = document.createElement('td'); td.textContent = v; tr.append(td); });
+    tb.append(tr);
+  });
+  if (!sel.rows.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 4; td.textContent = 'Keine Spenden in diesem Zeitraum.'; tr.append(td); tb.append(tr); }
+  $('dash-count').textContent = String(sel.count); $('dash-sum').textContent = eur(sel.sum);
+  $('dash-range').textContent = 'Zeitraum: ' + r.label;
+  document.querySelectorAll('#dash-period .chip').forEach((c) => c.classList.toggle('on', c.dataset.period === dashPeriod));
+}
+document.querySelectorAll('#dash-period .chip').forEach((c) => c.addEventListener('click', () => { dashPeriod = c.dataset.period; renderPurposeTable(); }));
+
+// ---- reports (xlsx / pdf) for the selected period, generated in the page, shared through the native bridge
+function reportData() {
+  const r = periodRange(dashPeriod);
+  const list = realDonations(donations).filter((d) => inPeriod(d, r)).slice().sort((a, b) => a.ts - b.ts);
+  return { range: r, list, summary: summarize(list), org: (cfg.org && cfg.org.name) || 'Spenden-Kiosk', generated: new Date() };
+}
+function fileStamp(d) { return d.toISOString().slice(0, 10); }
+function fmtDate(ts) { return new Date(ts).toLocaleDateString('de-DE'); }
+function fmtTime(ts) { return new Date(ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); }
+async function shareBytes(name, bytes, mime) {
+  const b64 = window.Reports.toBase64(bytes);
+  if (native) { try { await native.shareFile(name, b64, mime); } catch (e) { alert('Teilen nicht möglich: ' + e); } return; }
+  const a = document.createElement('a'); a.href = 'data:' + mime + ';base64,' + b64; a.download = name; a.click();
+}
+function buildXlsx() {
+  const d = reportData();
+  const summaryRows = [['Spendenzweck', 'Anzahl', 'Summe (EUR)', 'Anteil'], ...d.summary.rows.map((r) => [r.label, r.count, r.sum / 100, Math.round(r.share * 100) / 100]),
+    [], ['Gesamt', d.summary.count, d.summary.sum / 100, 1], [], ['Zeitraum', d.range.label], ['Erstellt', d.generated.toLocaleString('de-DE')], ['Organisation', d.org]];
+  const listRows = [['Datum', 'Uhrzeit', 'Betrag (EUR)', 'Spendenzweck', 'Beleg (SumUp)', 'Referenz'],
+    ...d.list.map((x) => [fmtDate(x.ts), fmtTime(x.ts), x.amountCents / 100, purposeLabel(x.category), x.txCode || '', x.foreignId || ''])];
+  return { name: `spenden-${fileStamp(d.generated)}-${dashPeriod}.xlsx`, bytes: window.Reports.xlsx([
+    { name: 'Zusammenfassung', rows: summaryRows, widths: [28, 10, 14, 10] },
+    { name: 'Spenden', rows: listRows, widths: [12, 9, 13, 26, 22, 40] }]) };
+}
+function buildPdf() {
+  const d = reportData();
+  return { name: `spenden-${fileStamp(d.generated)}-${dashPeriod}.pdf`, bytes: window.Reports.pdf({
+    title: 'Spendenbericht – ' + d.org,
+    subtitle: `Zeitraum: ${d.range.label} · erstellt am ${d.generated.toLocaleString('de-DE')}`,
+    lines: [{ text: `Spenden: ${d.summary.count}   Summe: ${eur(d.summary.sum)}`, size: 12, bold: true },
+            { text: 'Testspenden sind nicht enthalten. Verbindlich ist die Abrechnung im SumUp-Dashboard.', size: 9 }],
+    tables: [
+      { title: 'Nach Spendenzweck', columns: [{ label: 'Spendenzweck', width: 240 }, { label: 'Anzahl', width: 70, align: 'right' }, { label: 'Summe', width: 100, align: 'right' }, { label: 'Anteil', width: 70, align: 'right' }],
+        rows: d.summary.rows.map((r) => [r.label, String(r.count), eur(r.sum), Math.round(r.share * 100) + ' %']) },
+      { title: 'Einzelspenden', columns: [{ label: 'Datum', width: 70 }, { label: 'Zeit', width: 45 }, { label: 'Betrag', width: 75, align: 'right' }, { label: 'Spendenzweck', width: 150 }, { label: 'Beleg (SumUp)', width: 160 }],
+        rows: d.list.map((x) => [fmtDate(x.ts), fmtTime(x.ts), eur(x.amountCents), purposeLabel(x.category), x.txCode || '']) },
+    ] }) };
+}
+$('btn-export-xlsx').addEventListener('click', () => { const f = buildXlsx(); shareBytes(f.name, f.bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); });
+$('btn-export-pdf').addEventListener('click', () => { const f = buildPdf(); shareBytes(f.name, f.bytes, 'application/pdf'); });
 $('btn-export').addEventListener('click', () => { if (native) native.shareDonations(); });
+window.__dashboardForTests = { buildXlsx, buildPdf, summarize, periodRange, refreshDashboard };
 
 // ------------------------------------------------------------ security
 $('btn-pin-save').addEventListener('click', async () => {
@@ -233,7 +367,13 @@ $('btn-pin-save').addEventListener('click', async () => {
 // ------------------------------------------------------------ collect & save
 function collect() {
   cfg.org = cfg.org || {}; cfg.org.name = $('org-name').value.trim(); cfg.org.address = $('org-address').value.trim();
-  const cc = $('color-custom').value.trim(); if (/^#[0-9a-fA-F]{6}$/.test(cc)) cfg.buttonColor = cc;
+  const cc = $('color-custom').value.trim(); if (HEX.test(cc)) cfg.buttonColor = cc;
+  cfg.buttonTextColor = $('btn-text-color').value;
+  const ac = $('accent-color').value.trim(); if (HEX.test(ac)) cfg.accentColor = ac;
+  cfg.buttonShape = $('btn-shape').value === 'round' ? 'round' : 'square';
+  cfg.background = cfg.background || {}; const bc = $('bg-color').value.trim(); if (HEX.test(bc)) cfg.background.color = bc;
+  cfg.maxSlides = Math.min(10, Math.max(1, parseInt($('slide-max').value, 10) || 5));
+  slideObjects();
   cfg.defaultLanguage = $('default-lang').value;
   cfg.testMode = $('opt-test').checked; cfg.confirmBeforePayment = $('opt-confirm').checked;
   cfg.lockTask = $('opt-lock').checked; cfg.autoStart = $('opt-autostart').checked;
@@ -257,5 +397,5 @@ window.Kiosk_onBack = () => $('btn-exit').click();
     try { platform = (await native.platform()) || native.kind || 'web'; } catch (e) { platform = native.kind || 'web'; }
     try { $('version').textContent = 'v' + (await native.appVersion()); } catch (e) {}
   }
-  renderGeneral(); renderCats(); renderAmounts(); renderTexts(); renderSlides(); refreshSumup(); refreshDonations();
+  renderGeneral(); renderCats(); renderAmounts(); renderTexts(); renderSlides(); refreshSumup(); refreshDashboard();
 })();

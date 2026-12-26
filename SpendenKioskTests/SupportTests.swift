@@ -51,9 +51,10 @@ final class ConfigStoreTests: XCTestCase {
         let cfg = store.load()
         XCTAssertEqual(cfg["testMode"] as? Bool, true)
         XCTAssertEqual((cfg["categories"] as? [[String: Any]])?.count, 8)
-        XCTAssertEqual((cfg["amounts"] as? [Int]), [5, 10, 20, 50, 100, 500])
+        XCTAssertEqual((cfg["amounts"] as? [Int]), [5, 10, 20, 50, 100, 200, 500])
         XCTAssertEqual(cfg["setupDone"] as? Bool, false, "first launch opens the wizard")
-        XCTAssertEqual(cfg["amountColumns"] as? Int, 3)
+        XCTAssertEqual(cfg["amountColumns"] as? Int, 2)
+        XCTAssertEqual(cfg["buttonShape"] as? String, "square")
     }
 
     func testSavedKeysWinOverDefaults() {
@@ -179,6 +180,7 @@ final class KioskBridgeDispatchTests: XCTestCase {
         func getDonations(limit: Int) -> String { calls.append("getDonations:\(limit)"); return "[]" }
         func donationTotals() -> String { "{}" }
         func shareDonations() { calls.append("shareDonations") }
+        func shareFile(name: String, base64: String, mime: String) { calls.append("shareFile:\(name):\(mime):\(base64.count)") }
         func appVersion() -> String { "1.0" }
         func platform() -> String { "ios" }
     }
@@ -192,9 +194,10 @@ final class KioskBridgeDispatchTests: XCTestCase {
         _ = try KioskBridge.dispatch(method: "startPayment", args: [500, "x", "masjid"], host: host)
         _ = try KioskBridge.dispatch(method: "getDonations", args: [50], host: host)
         XCTAssertEqual(try KioskBridge.dispatch(method: "platform", args: [], host: host) as? String, "ios")
+        _ = try KioskBridge.dispatch(method: "shareFile", args: ["spenden.xlsx", "QUJD", "application/pdf"], host: host)
         XCTAssertTrue(try KioskBridge.dispatch(method: "exitSettings", args: [], host: host) is NSNull)
         XCTAssertEqual(host.calls, ["getConfig", "openSettings:1234", "openSettings:0000",
-                                    "startPayment:2000:AL HUDA – Zakat:zakat", "startPayment:500:x:masjid", "getDonations:50", "exitSettings"])
+                                    "startPayment:2000:AL HUDA – Zakat:zakat", "startPayment:500:x:masjid", "getDonations:50", "shareFile:spenden.xlsx:application/pdf:4", "exitSettings"])
         XCTAssertThrowsError(try KioskBridge.dispatch(method: "nope", args: [], host: host))
         XCTAssertThrowsError(try KioskBridge.dispatch(method: "startPayment", args: ["abc"], host: host))
     }

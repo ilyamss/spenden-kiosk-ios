@@ -5,7 +5,9 @@ const native = window.KioskNative || null;
 const $ = (id) => document.getElementById(id);
 const PRESET_AMOUNTS = [5, 10, 15, 20, 25, 30, 50, 100, 200, 500, 1000];
 const MAX_AMOUNTS = 12;
-const STEPS = 7;
+const STEPS = 9;
+const THEMES = { navy: '#1e3a8a', green: '#0f3d33', gold: '#a8740f', orange: '#d0640a', blue: '#1d4ed8', red: '#7a1029', black: '#1f2937' };
+const HEX = /^#[0-9a-fA-F]{6}$/;
 let cfg = null;
 let step = 0;
 let sumupLoggedIn = false;
@@ -34,7 +36,9 @@ function show(n) {
   $('bar-msg').textContent = `Schritt ${step + 1} von ${STEPS}`;
   renderDots();
   if (step === 4) renderPreview();
-  if (step === 6) refreshSumup();
+  if (step === 5) renderDesign();
+  if (step === 6) renderSlideStep();
+  if (step === 8) refreshSumup();
   document.querySelector('main').scrollTo(0, 0);
 }
 
@@ -50,8 +54,11 @@ function collectName() {
 // ------------------------------------------------------------ 2 logo
 $('s-logo-pick').addEventListener('click', () => { if (native) native.pickImage('logo'); else alert('Nur in der App.'); });
 window.Kiosk_onImagePicked = function (kind, path) {
-  if (kind !== 'logo' || !path) return;
-  cfg.org = cfg.org || {}; cfg.org.logo = path; $('s-logo-prev').src = path; save();
+  if (!path) return;
+  if (kind === 'logo') { cfg.org = cfg.org || {}; cfg.org.logo = path; $('s-logo-prev').src = path; }
+  else if (kind === 'background') { cfg.background = cfg.background || {}; cfg.background.image = path; renderDesign(); }
+  else if (kind === 'slide') { cfg.slides = cfg.slides || []; cfg.slides.push({ src: path }); renderSlideStep(); }
+  save();
 };
 
 // ------------------------------------------------------------ 3 hadith
@@ -108,7 +115,58 @@ function renderPreview() {
   amounts().forEach((a) => { const s = document.createElement('span'); s.textContent = a + '€'; p.append(s); });
 }
 
-// ------------------------------------------------------------ 6 categories
+// ------------------------------------------------------------ 6 design
+function renderDesign() {
+  const box = $('s-colors'); box.replaceChildren();
+  const current = cfg.buttonColor || '#1e3a8a';
+  Object.entries(THEMES).forEach(([k, hex]) => {
+    const c = document.createElement('div'); c.className = 'chip' + (current === hex || current === k ? ' on' : ''); c.textContent = k;
+    c.style.background = hex; c.style.color = '#fff'; c.style.borderColor = (current === hex || current === k) ? '#111' : 'transparent';
+    c.addEventListener('click', () => { cfg.buttonColor = hex; $('s-color-custom').value = ''; renderDesign(); }); box.append(c);
+  });
+  $('s-color-custom').value = (HEX.test(current) && !Object.values(THEMES).includes(current)) ? current : '';
+  $('s-btn-text').value = cfg.buttonTextColor || '#ffffff';
+  document.querySelectorAll('[data-shape]').forEach((c) => c.classList.toggle('on', (cfg.buttonShape || 'square') === c.dataset.shape));
+  cfg.background = cfg.background || {};
+  $('s-bg-color').value = cfg.background.color || '#f7f3ea';
+  $('s-bg-info').textContent = cfg.background.image ? 'Bild gesetzt: ' + cfg.background.image.split('/').pop() : 'Kein Bild – Farbe mit Muster.';
+  const pv = $('s-design-preview'); const hex = THEMES[current] || current;
+  pv.style.background = cfg.background.color || '#f7f3ea';
+  pv.querySelectorAll('span').forEach((sp) => { sp.style.background = hex; sp.style.color = cfg.buttonTextColor || '#fff'; sp.style.borderRadius = (cfg.buttonShape === 'round') ? '999px' : '10px'; sp.style.border = '2px solid ' + (cfg.accentColor || '#c9a24a'); });
+}
+$('s-color-custom').addEventListener('input', (e) => { const v = e.target.value.trim(); if (HEX.test(v)) { cfg.buttonColor = v; renderDesign(); } });
+$('s-btn-text').addEventListener('change', (e) => { cfg.buttonTextColor = e.target.value; renderDesign(); });
+document.querySelectorAll('[data-shape]').forEach((c) => c.addEventListener('click', () => { cfg.buttonShape = c.dataset.shape; renderDesign(); }));
+$('s-bg-color').addEventListener('input', (e) => { const v = e.target.value.trim(); if (HEX.test(v)) { cfg.background = cfg.background || {}; cfg.background.color = v; renderDesign(); } });
+$('s-bg-pick').addEventListener('click', () => { if (native) native.pickImage('background'); else alert('Nur in der App.'); });
+$('s-bg-clear').addEventListener('click', () => { cfg.background = cfg.background || {}; cfg.background.image = ''; renderDesign(); });
+function collectDesign() { return true; }
+
+// ------------------------------------------------------------ 7 slides
+function slideObjects() { cfg.slides = (cfg.slides || []).map((x) => (typeof x === 'string' ? { src: x } : x)).filter((x) => x && x.src); return cfg.slides; }
+function renderSlideStep() {
+  if (!$('s-slide-sec').value) $('s-slide-sec').value = cfg.slideSeconds || 6;
+  if (!$('s-slide-max').value) $('s-slide-max').value = cfg.maxSlides || 5;
+  const list = $('s-slide-list'); list.replaceChildren();
+  slideObjects().forEach((sl, i) => {
+    const c = document.createElement('div'); c.className = 'chip'; c.textContent = `Bild ${i + 1} ✕`; c.title = sl.src;
+    c.addEventListener('click', () => { cfg.slides.splice(i, 1); if (native && sl.src.startsWith('/files/')) native.deleteFile(sl.src); renderSlideStep(); });
+    list.append(c);
+  });
+  const max = cfg.maxSlides || 5;
+  $('s-slide-add').disabled = slideObjects().length >= max;
+  $('s-slide-add').textContent = slideObjects().length >= max ? `Maximum erreicht (${max})` : '+ Bild hinzufügen';
+}
+$('s-slide-add').addEventListener('click', () => { if (native) native.pickImage('slide'); else alert('Nur in der App.'); });
+$('s-slide-max').addEventListener('change', () => { cfg.maxSlides = Math.min(10, Math.max(1, parseInt($('s-slide-max').value, 10) || 5)); renderSlideStep(); });
+$('s-slide-sec').addEventListener('input', () => { cfg.slideSeconds = Math.min(60, Math.max(2, parseInt($('s-slide-sec').value, 10) || 6)); });
+function collectSlides() {
+  cfg.slideSeconds = Math.min(60, Math.max(2, parseInt($('s-slide-sec').value, 10) || 6));
+  cfg.maxSlides = Math.min(10, Math.max(1, parseInt($('s-slide-max').value, 10) || 5));
+  return true;
+}
+
+// ------------------------------------------------------------ 8 purposes
 function renderCats() {
   const box = $('s-cats'); box.replaceChildren();
   (cfg.categories || []).forEach((c) => {
@@ -122,7 +180,7 @@ function renderCats() {
 }
 function collectCats() { return true; }
 
-// ------------------------------------------------------------ 7 sumup + pin
+// ------------------------------------------------------------ 9 sumup + pin
 async function refreshSumup() {
   const el = $('s-sumup-status');
   if (!native) { el.textContent = 'Nur in der App verfügbar.'; return; }
@@ -153,7 +211,7 @@ async function collectFinish() {
 }
 
 // ------------------------------------------------------------ navigation
-const collectors = [collectName, () => true, collectHadith, collectAmounts, () => true, collectCats, collectFinish];
+const collectors = [collectName, () => true, collectHadith, collectAmounts, () => true, collectDesign, collectSlides, collectCats, collectFinish];
 $('btn-next').addEventListener('click', async () => {
   $('btn-next').disabled = true;
   try {

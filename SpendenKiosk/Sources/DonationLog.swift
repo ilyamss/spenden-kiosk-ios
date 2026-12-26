@@ -50,7 +50,7 @@ final class DonationLog {
 
     /// Newest first, as JSON text for the settings page.
     func recentJSON(limit: Int) -> String {
-        let recent = Array(entries().suffix(max(1, min(limit, 2000))).reversed())
+        let recent = Array(entries().suffix(max(1, min(limit, 50000))).reversed())
         let data = (try? JSONEncoder().encode(recent)) ?? Data("[]".utf8)
         return String(data: data, encoding: .utf8) ?? "[]"
     }

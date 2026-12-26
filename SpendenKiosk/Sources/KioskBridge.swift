@@ -25,6 +25,7 @@ protocol KioskHost: AnyObject {
     func getDonations(limit: Int) -> String
     func donationTotals() -> String
     func shareDonations()
+    func shareFile(name: String, base64: String, mime: String)
     func appVersion() -> String
     func platform() -> String
 }
@@ -87,6 +88,7 @@ final class KioskBridge: NSObject, WKScriptMessageHandlerWithReply {
         case "getDonations": return host.getDonations(limit: (try? int(0)) ?? 100)
         case "donationTotals": return host.donationTotals()
         case "shareDonations": host.shareDonations(); return NSNull()
+        case "shareFile": host.shareFile(name: str(0), base64: str(1), mime: str(2)); return NSNull()
         case "appVersion": return host.appVersion()
         case "platform": return host.platform()
         default: throw BridgeError.unknownMethod(method)
