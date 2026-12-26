@@ -121,7 +121,14 @@ function renderAmounts() {
     ch.append(x); box.append(ch);
   });
   $('amt-min').value = cfg.minAmount || 1; $('amt-max').value = cfg.maxAmount || 500;
+  const cols = [2, 3, 4].includes(Number(cfg.amountColumns)) ? Number(cfg.amountColumns) : 3;
+  document.querySelectorAll('#amt-cols .chip').forEach((c) => c.classList.toggle('on', Number(c.dataset.cols) === cols));
 }
+document.querySelectorAll('#amt-cols .chip').forEach((c) => c.addEventListener('click', () => { cfg.amountColumns = Number(c.dataset.cols); renderAmounts(); }));
+$('btn-rerun-setup').addEventListener('click', async () => {
+  collect(); cfg.setupDone = false; await saveConfig();
+  if (native) native.openSetup(); else location.href = 'setup.html';
+});
 $('btn-amt-add').addEventListener('click', () => {
   const n = parseInt($('amt-new').value, 10);
   if (!(n > 0) || cfg.amounts.includes(n) || cfg.amounts.length >= 9) return;

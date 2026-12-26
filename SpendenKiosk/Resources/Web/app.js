@@ -174,6 +174,9 @@ function renderCats() {
 // -------------------------------------------------------------- amounts / support / projects
 function renderAmounts() {
   const box = $('amounts'); box.replaceChildren();
+  const cols = [2, 3, 4].includes(Number(config.amountColumns)) ? Number(config.amountColumns) : 3;
+  document.documentElement.style.setProperty('--amt-cols', cols);
+  box.dataset.cols = cols;
   (config.amounts || []).forEach((a) => {
     const b = document.createElement('button'); b.className = 'amt'; b.textContent = `${a}€`;
     b.addEventListener('click', () => askConfirm(a)); box.append(b);
@@ -355,6 +358,8 @@ $('btn-pin-ok').addEventListener('click', async () => {
 // -------------------------------------------------------------- init
 (async function init() {
   try { config = await loadConfig(); } catch (e) { config = { amounts: [5, 10, 20], texts: {}, categories: [] }; }
+  // First launch: the setup wizard (setup.html) collects name, logo, hadith, amounts, layout and the SumUp login.
+  if (native && !config.setupDone) { native.openSetup(); return; }
   $('test-banner').classList.toggle('show', !!config.testMode);
   $('net').classList.toggle('off', !navigator.onLine);
   window.addEventListener('online', () => $('net').classList.remove('off'));

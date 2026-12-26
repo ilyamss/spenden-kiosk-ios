@@ -122,3 +122,34 @@ final class KioskUITests: XCTestCase {
         XCTAssertTrue(text("Spende jetzt").waitForExistence(timeout: 40), "idle reset to default language")
     }
 }
+
+/// First launch: the wizard runs before the kiosk. Launched with -uiTestingSetup (config reset, setupDone false).
+final class SetupWizardUITests: XCTestCase {
+    func testFirstLaunchWizardLeadsToTheKiosk() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-uiTestingSetup"]
+        app.launch()
+        let web = app.webViews.firstMatch
+        let next = web.buttons["Weiter"].firstMatch
+        XCTAssertTrue(web.staticTexts["Willkommen"].waitForExistence(timeout: 15), "wizard opens on first launch")
+        next.tap()                                                              // name (prefilled) → logo
+        XCTAssertTrue(web.staticTexts["Logo"].waitForExistence(timeout: 3))
+        next.tap()                                                              // → hadith
+        XCTAssertTrue(web.staticTexts["Hadith / Text"].waitForExistence(timeout: 3))
+        next.tap()                                                              // → amounts
+        XCTAssertTrue(web.staticTexts["Spendenbeträge"].waitForExistence(timeout: 3))
+        web.staticTexts["15 €"].firstMatch.tap()
+        next.tap()                                                              // → columns
+        XCTAssertTrue(web.staticTexts["Anordnung"].waitForExistence(timeout: 3))
+        web.staticTexts["4 Spalten – viele Beträge"].firstMatch.tap()
+        next.tap()                                                              // → categories
+        XCTAssertTrue(web.staticTexts["Kategorien"].waitForExistence(timeout: 3))
+        next.tap()                                                              // → SumUp + PIN
+        XCTAssertTrue(web.staticTexts["SumUp verbinden"].waitForExistence(timeout: 3))
+        web.buttons["Fertig – Kiosk starten"].firstMatch.tap()
+        XCTAssertTrue(web.buttons["15€"].waitForExistence(timeout: 10), "kiosk shows the chosen amounts")
+        XCTAssertTrue(web.staticTexts["TESTMODUS – es wird kein Geld abgebucht"].exists, "no SumUp login → test mode")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "after-wizard-4-columns"; shot.lifetime = .keepAlways; add(shot)
+    }
+}

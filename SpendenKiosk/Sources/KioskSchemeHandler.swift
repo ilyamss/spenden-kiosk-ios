@@ -10,6 +10,7 @@ final class KioskSchemeHandler: NSObject, WKURLSchemeHandler {
     static let origin = "app://kiosk"
     static let kioskURL = URL(string: "\(origin)/assets/kiosk/index.html")!
     static let settingsURL = URL(string: "\(origin)/assets/kiosk/settings.html")!
+    static let setupURL = URL(string: "\(origin)/assets/kiosk/setup.html")!
 
     private let webDirectory: URL
     private let filesDirectory: URL

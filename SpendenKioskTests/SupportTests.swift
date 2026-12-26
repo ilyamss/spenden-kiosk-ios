@@ -52,6 +52,8 @@ final class ConfigStoreTests: XCTestCase {
         XCTAssertEqual(cfg["testMode"] as? Bool, true)
         XCTAssertEqual((cfg["categories"] as? [[String: Any]])?.count, 8)
         XCTAssertEqual((cfg["amounts"] as? [Int]), [5, 10, 20, 50, 100, 500])
+        XCTAssertEqual(cfg["setupDone"] as? Bool, false, "first launch opens the wizard")
+        XCTAssertEqual(cfg["amountColumns"] as? Int, 3)
     }
 
     func testSavedKeysWinOverDefaults() {
@@ -164,6 +166,7 @@ final class KioskBridgeDispatchTests: XCTestCase {
         func setPin(_ pin: String) -> Bool { calls.append("setPin:\(pin)"); return true }
         func hasCustomPin() -> Bool { false }
         func openSettings(pin: String) -> Bool { calls.append("openSettings:\(pin)"); return pin == "1234" }
+        func openSetup() { calls.append("openSetup") }
         func exitSettings() { calls.append("exitSettings") }
         func pickImage(kind: String) { calls.append("pickImage:\(kind)") }
         func deleteFile(path: String) { calls.append("deleteFile:\(path)") }

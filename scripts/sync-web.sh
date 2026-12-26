@@ -7,6 +7,6 @@ ANDROID="${1:-../spenden-kiosk-android}"
 SRC="$ANDROID/app/src/main/assets/kiosk"
 DST="$(cd "$(dirname "$0")/.." && pwd)/SpendenKiosk/Resources/Web"
 [ -d "$SRC" ] || { echo "Android assets not found at $SRC" >&2; exit 1; }
-rsync -a --delete "$SRC/" "$DST/"
+rm -rf "$DST" && mkdir -p "$DST" && cp -R "$SRC/." "$DST/"
 echo "synced $SRC → $DST"
 git -C "$(dirname "$DST")" status --short "$DST" || true

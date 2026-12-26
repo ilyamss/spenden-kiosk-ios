@@ -20,7 +20,7 @@
  */
 (function () {
   const METHODS = [
-    'getConfig', 'saveConfig', 'checkPin', 'setPin', 'hasCustomPin', 'openSettings', 'exitSettings',
+    'getConfig', 'saveConfig', 'checkPin', 'setPin', 'hasCustomPin', 'openSettings', 'openSetup', 'exitSettings',
     'pickImage', 'deleteFile', 'startPayment', 'prepareReader', 'sumupLogin', 'sumupLogout', 'sumupStatus',
     'openReaderPage', 'getDonations', 'donationTotals', 'shareDonations', 'appVersion', 'platform',
   ];

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Einrichtung</title>
+  <style>
+    :root { --btn: #0f3d33; --bg: #eef1ef; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; font-family: "Segoe UI", Roboto, "Noto Sans Arabic", Arial, sans-serif; background: var(--bg); color: #111; font-size: 18px; }
+    body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    .top { display: flex; align-items: center; gap: 14px; padding: 14px 22px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.08); flex-shrink: 0; }
+    .top h1 { margin: 0; font-size: 20px; flex: 1; }
+    .dots { display: flex; gap: 8px; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; background: #cbd5d0; }
+    .dot.on { background: var(--btn); } .dot.done { background: #86a996; }
+    main { flex: 1; overflow-y: auto; padding: 26px 22px 120px; }
+    .step { display: none; max-width: 720px; margin: 0 auto; } .step.on { display: block; }
+    h2 { font-size: 28px; margin: 0 0 6px; } .lead { color: #555; margin: 0 0 22px; font-size: 17px; }
+    label { display: block; font-size: 14px; color: #555; margin: 14px 0 6px; font-weight: 600; }
+    input[type=text], input[type=number], input[type=email], input[type=tel], input[type=password], textarea, select {
+      width: 100%; font: inherit; padding: 14px 16px; border: 1px solid #cfd7d2; border-radius: 12px; background: #fff; font-size: 20px; }
+    textarea { min-height: 90px; resize: vertical; }
+    .ar { direction: rtl; font-family: "Noto Naskh Arabic", "Traditional Arabic", "Segoe UI", serif; }
+    .btn { border: none; border-radius: 14px; padding: 14px 22px; font-size: 18px; font-weight: 700; color: #fff; background: var(--btn); cursor: pointer; }
+    .btn.gray { background: #64748b; } .btn.light { background: #e5ebe7; color: #111; } .btn.sm { padding: 10px 14px; font-size: 15px; }
+    .btn:disabled { opacity: .45; }
+    .card { background: #fff; border-radius: 16px; padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+    .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .logo-prev { height: 120px; max-width: 260px; object-fit: contain; background: #fff; border: 1px solid #dde3df; border-radius: 12px; padding: 8px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+    .chip { padding: 12px 20px; border-radius: 999px; background: #e5ebe7; border: 2px solid transparent; font-weight: 800; font-size: 19px; cursor: pointer; user-select: none; }
+    .chip.on { border-color: var(--btn); background: #eef5f1; color: var(--btn); }
+    .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .col-opt { border: 3px solid transparent; border-radius: 16px; background: #fff; padding: 12px; cursor: pointer; text-align: center; font-weight: 700; }
+    .col-opt.on { border-color: var(--btn); }
+    .mini { display: grid; gap: 6px; margin-bottom: 10px; }
+    .mini span { height: 26px; border-radius: 999px; background: var(--btn); color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    .switch { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eef0ee; }
+    .switch:last-child { border-bottom: none; } .switch .lbl { font-weight: 700; } .switch .hint { font-size: 13px; color: #666; display: block; font-weight: 400; }
+    .toggle { position: relative; width: 56px; height: 32px; flex-shrink: 0; } .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle span { position: absolute; inset: 0; background: #cbd5d0; border-radius: 32px; transition: .2s; }
+    .toggle span::before { content: ""; position: absolute; width: 26px; height: 26px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+    .toggle input:checked + span { background: var(--btn); } .toggle input:checked + span::before { transform: translateX(24px); }
+    .status { padding: 14px 16px; border-radius: 12px; background: #f3f6f4; font-weight: 600; }
+    .status.ok { background: #dcfce7; color: #166534; } .status.bad { background: #fee2e2; color: #991b1b; }
+    .help { font-size: 14px; color: #666; margin: 6px 0 0; }
+    .err { color: #b91c1c; font-weight: 700; min-height: 22px; margin-top: 8px; font-size: 15px; }
+    .bar { position: fixed; bottom: 0; left: 0; right: 0; padding: 14px 22px; background: #fff; box-shadow: 0 -2px 10px rgba(0,0,0,.08); display: flex; gap: 12px; justify-content: space-between; align-items: center; }
+    .bar .msg { flex: 1; color: #666; font-size: 14px; }
+    .preview { background: #e8ece9; border-radius: 14px; padding: 14px; margin-top: 16px; }
+    .preview .amounts { display: grid; grid-template-columns: repeat(var(--pc, 3), 1fr); gap: 8px; }
+    .preview .amounts span { height: 44px; border-radius: 999px; background: var(--btn); color: #fff; font-weight: 800; font-size: 20px; display: flex; align-items: center; justify-content: center; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <h1>Spenden-Kiosk einrichten</h1>
+    <div class="dots" id="dots"></div>
+  </div>
+  <main>
+    <!-- 1 Name -->
+    <section class="step on" data-step="0">
+      <h2>Willkommen</h2>
+      <p class="lead">In ein paar Schritten ist der Kiosk fertig. Alles lässt sich später in den Einstellungen ändern.</p>
+      <div class="card">
+        <label>Name der Moschee / des Vereins</label>
+        <input type="text" id="s-name" placeholder="z. B. Al Huda Moschee Dortmund" autocomplete="off" />
+        <label>Adresse (optional, erscheint in der Fußzeile)</label>
+        <input type="text" id="s-address" placeholder="Straße, PLZ Ort" autocomplete="off" />
+        <div class="err" id="s-name-err"></div>
+      </div>
+    </section>
+
+    <!-- 2 Logo -->
+    <section class="step" data-step="1">
+      <h2>Logo</h2>
+      <p class="lead">Das Logo erscheint oben auf dem Kiosk. PNG mit transparentem Hintergrund sieht am besten aus.</p>
+      <div class="card">
+        <div class="row"><img class="logo-prev" id="s-logo-prev" alt="" /><div><button class="btn" id="s-logo-pick">Logo auswählen</button><p class="help">Oder überspringen – dann bleibt das Standard-Symbol.</p></div></div>
+      </div>
+    </section>
+
+    <!-- 3 Hadith -->
+    <section class="step" data-step="2">
+      <h2>Hadith / Text</h2>
+      <p class="lead">Wird unter der Überschrift angezeigt. Felder leer lassen, wenn kein Hadith erscheinen soll.</p>
+      <div class="card">
+        <label>Überschrift</label><input type="text" id="s-title" />
+        <label>Hadith (arabisch)</label><textarea id="s-hadith-ar" class="ar"></textarea>
+        <label>Hadith (deutsche Übersetzung)</label><textarea id="s-hadith-de"></textarea>
+        <p class="help">Englische und arabische Überschriften lassen sich später unter Einstellungen → Texte anpassen.</p>
+      </div>
+    </section>
+
+    <!-- 4 Beträge -->
+    <section class="step" data-step="3">
+      <h2>Spendenbeträge</h2>
+      <p class="lead">Antippen, was auf dem Kiosk erscheinen soll (bis zu 12 Beträge). „Anderer Betrag“ gibt es immer zusätzlich.</p>
+      <div class="card">
+        <div class="chips" id="s-amount-chips"></div>
+        <div class="row" style="margin-top:14px"><input type="number" id="s-amount-new" min="1" max="1000" placeholder="Eigener Betrag" style="max-width:220px" /><button class="btn light" id="s-amount-add">+ Hinzufügen</button></div>
+        <div class="err" id="s-amount-err"></div>
+      </div>
+    </section>
+
+    <!-- 5 Spalten -->
+    <section class="step" data-step="4">
+      <h2>Anordnung</h2>
+      <p class="lead">Wie viele Beträge nebeneinander?</p>
+      <div class="cols" id="s-cols">
+        <div class="col-opt" data-cols="2"><div class="mini" style="grid-template-columns:repeat(2,1fr)"><span>5€</span><span>10€</span><span>20€</span><span>50€</span></div>2 Spalten – große Buttons</div>
+        <div class="col-opt on" data-cols="3"><div class="mini" style="grid-template-columns:repeat(3,1fr)"><span>5€</span><span>10€</span><span>20€</span><span>50€</span><span>100€</span><span>500€</span></div>3 Spalten – Standard</div>
+        <div class="col-opt" data-cols="4"><div class="mini" style="grid-template-columns:repeat(4,1fr)"><span>5€</span><span>10€</span><span>15€</span><span>20€</span><span>50€</span><span>100€</span><span>500€</span><span>1000€</span></div>4 Spalten – viele Beträge</div>
+      </div>
+      <div class="preview"><div class="amounts" id="s-preview"></div></div>
+    </section>
+
+    <!-- 6 Kategorien -->
+    <section class="step" data-step="5">
+      <h2>Kategorien</h2>
+      <p class="lead">Wofür kann gespendet werden? Bei nur einer Kategorie zeigt der Kiosk direkt die Beträge.</p>
+      <div class="card" id="s-cats"></div>
+    </section>
+
+    <!-- 7 SumUp -->
+    <section class="step" data-step="6">
+      <h2>SumUp verbinden</h2>
+      <p class="lead">Die Spenden gehen direkt auf das SumUp-Konto der Moschee. Zuerst anmelden, dann das Kartenterminal (Solo) per Bluetooth verbinden.</p>
+      <div class="card">
+        <div class="status" id="s-sumup-status">…</div>
+        <br /><div class="row"><button class="btn" id="s-sumup-login">Bei SumUp anmelden</button><button class="btn light" id="s-reader">Terminal verbinden</button></div>
+        <p class="help" id="s-sumup-help">Ohne Anmeldung bleibt der Kiosk im Testmodus (keine echten Zahlungen). Die Anmeldung geht auch später unter Einstellungen → SumUp.</p>
+      </div>
+      <div class="card">
+        <label>Admin-PIN festlegen (4–8 Ziffern, Standard 1234)</label>
+        <div class="row"><input type="password" id="s-pin" inputmode="numeric" placeholder="PIN" style="max-width:200px" /><input type="password" id="s-pin2" inputmode="numeric" placeholder="wiederholen" style="max-width:200px" /></div>
+        <div class="err" id="s-pin-err"></div>
+        <p class="help">Einstellungen öffnen: 5× schnell auf das Logo tippen, dann PIN.</p>
+      </div>
+    </section>
+  </main>
+  <div class="bar">
+    <button class="btn gray" id="btn-back">Zurück</button>
+    <span class="msg" id="bar-msg"></span>
+    <button class="btn" id="btn-next">Weiter</button>
+  </div>
+  <script src="bridge.js"></script>
+  <script src="setup.js" defer></script>
+</body>
+</html>

@@ -103,6 +103,12 @@ final class KioskViewController: UIViewController, WKNavigationDelegate, WKUIDel
         webView.load(URLRequest(url: KioskSchemeHandler.settingsURL))
     }
 
+    /// First-launch wizard (setup.html), opened by the kiosk page while config.setupDone is false.
+    func loadSetup() {
+        settingsUnlocked = true
+        webView.load(URLRequest(url: KioskSchemeHandler.setupURL))
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         // Only our own origin may load; everything else (links in texts) is refused in kiosk mode.
@@ -170,6 +176,7 @@ extension KioskViewController: KioskHost {
         return true
     }
 
+    func openSetup() { loadSetup() }
     func exitSettings() { loadKiosk() }
 
     func pickImage(kind: String) {

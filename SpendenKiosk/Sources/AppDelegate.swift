@@ -12,7 +12,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // The kiosk never sleeps while the app is in front (Single App Mode keeps it in front).
         application.isIdleTimerDisabled = true
         if Self.isUITesting {
-            ConfigStore().reset()
+            let store = ConfigStore()
+            store.reset()
+            // The kiosk tests start on the kiosk; the wizard test (-uiTestingSetup) starts on the first-launch wizard.
+            if !CommandLine.arguments.contains("-uiTestingSetup") { store.save(json: "{\"setupDone\":true}") }
             let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             try? FileManager.default.removeItem(at: docs.appendingPathComponent("donations.jsonl"))
         }

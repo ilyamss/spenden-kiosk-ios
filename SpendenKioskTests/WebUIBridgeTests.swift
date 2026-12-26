@@ -13,12 +13,15 @@ final class WebUIBridgeTests: XCTestCase {
                                 keychain: KeychainStore(service: "de.verein.kiosk.webtests-\(UUID().uuidString)"))
         var payments: [(Int, String, String)] = []
         var opened: [String] = []
+        var setupOpened = 0
+        init() { store.save(json: "{\"setupDone\":true}") }   // kiosk tests start past the wizard
         func getConfig() -> String { store.loadJSONString() }
         func saveConfig(_ json: String) -> Bool { store.save(json: json) }
         func checkPin(_ pin: String) -> Bool { store.checkPin(pin) }
         func setPin(_ pin: String) -> Bool { store.setPin(pin) }
         func hasCustomPin() -> Bool { store.hasCustomPin }
         func openSettings(pin: String) -> Bool { opened.append(pin); return store.checkPin(pin) }
+        func openSetup() { setupOpened += 1 }
         func exitSettings() {}
         func pickImage(kind: String) {}
         func deleteFile(path: String) {}
@@ -201,5 +204,99 @@ final class WebUIBridgeTests: XCTestCase {
         try await js("document.getElementById('org-name').value = 'Test Moschee'; document.getElementById('btn-save').click();")
         try await waitUntil("document.getElementById('save-msg').textContent.includes('Gespeichert')")
         XCTAssertEqual((host.store.load()["org"] as? [String: Any])?["name"] as? String, "Test Moschee")
+    }
+}
+
+// MARK: - First-launch wizard
+
+@MainActor
+final class SetupWizardTests: XCTestCase {
+    /// Same harness as WebUIBridgeTests but the store starts without setupDone.
+    private var host: WebUIBridgeTests.FakeHost!
+    private var webView: WKWebView!
+    private var nav: WebUIBridgeTests.NavDelegate!
+
+    override func setUp() async throws {
+        try await super.setUp()
+        host = WebUIBridgeTests.FakeHost()
+        host.store.reset()
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(KioskSchemeHandler(webDirectory: ConfigStore.bundledWebDirectory(),
+                                                      filesDirectory: FileManager.default.temporaryDirectory),
+                                   forURLScheme: KioskSchemeHandler.scheme)
+        config.userContentController.addScriptMessageHandler(KioskBridge(host: host), contentWorld: .page, name: KioskBridge.handlerName)
+        webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 1180, height: 820), configuration: config)
+        nav = WebUIBridgeTests.NavDelegate()
+        webView.navigationDelegate = nav
+    }
+
+    private func load(_ url: URL) async {
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            nav.finished = { c.resume() }
+            webView.load(URLRequest(url: url))
+        }
+        nav.finished = nil
+    }
+
+    @discardableResult
+    private func js(_ script: String) async throws -> Any? {
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Any?, Error>) in
+            webView.evaluateJavaScript(script) { result, error in
+                if let error { c.resume(throwing: error) } else { c.resume(returning: result) }
+            }
+        }
+    }
+
+    private func waitUntil(_ condition: String, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if (try await js("!!(\(condition))") as? Bool) == true { return }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTFail("timed out waiting for: \(condition)", file: file, line: line)
+    }
+
+    func testKioskOpensTheWizardOnFirstLaunch() async throws {
+        await load(KioskSchemeHandler.kioskURL)
+        let deadline = Date().addingTimeInterval(3)
+        while host.setupOpened == 0 && Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertEqual(host.setupOpened, 1)
+        let amounts = try await js("document.querySelectorAll('.amt').length") as? Int
+        XCTAssertEqual(amounts, 0, "nothing is rendered before the wizard finished")
+    }
+
+    func testWizardWritesTheConfigAndFinishes() async throws {
+        await load(KioskSchemeHandler.setupURL)
+        try await waitUntil("document.getElementById('s-name').value !== ''")
+        // 1 name (prefilled with the default organisation) → change it
+        try await js("document.getElementById('s-name').value = 'Test Moschee'; document.getElementById('btn-next').click();")
+        try await waitUntil("document.querySelector('.step.on').dataset.step === '1'")
+        XCTAssertEqual((host.store.load()["org"] as? [String: Any])?["name"] as? String, "Test Moschee")
+        // 2 logo (skip), 3 hadith
+        try await js("document.getElementById('btn-next').click()")
+        try await waitUntil("document.querySelector('.step.on').dataset.step === '2'")
+        try await js("document.getElementById('s-hadith-de').value = 'Hadith Test'; document.getElementById('btn-next').click();")
+        try await waitUntil("document.querySelector('.step.on').dataset.step === '3'")
+        // 4 amounts: add 15 and 1000
+        try await js("[...document.querySelectorAll('#s-amount-chips .chip')].filter(c => c.textContent === '15 €' || c.textContent === '1000 €').forEach(c => c.click()); document.getElementById('btn-next').click();")
+        try await waitUntil("document.querySelector('.step.on').dataset.step === '4'")
+        XCTAssertEqual(host.store.load()["amounts"] as? [Int], [5, 10, 15, 20, 50, 100, 500, 1000])
+        XCTAssertEqual(host.store.load()["maxAmount"] as? Int, 1000)
+        // 5 columns → 4
+        try await js("document.querySelector('.col-opt[data-cols=\"4\"]').click(); document.getElementById('btn-next').click();")
+        try await waitUntil("document.querySelector('.step.on').dataset.step === '5'")
+        XCTAssertEqual(host.store.load()["amountColumns"] as? Int, 4)
+        // 6 categories (keep), 7 SumUp + PIN → finish
+        try await js("document.getElementById('btn-next').click()")
+        try await waitUntil("document.querySelector('.step.on').dataset.step === '6'")
+        try await js("document.getElementById('s-pin').value = '2468'; document.getElementById('s-pin2').value = '2468'; document.getElementById('btn-next').click();")
+        let deadline = Date().addingTimeInterval(3)
+        while (host.store.load()["setupDone"] as? Bool) != true && Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
+        let cfg = host.store.load()
+        XCTAssertEqual(cfg["setupDone"] as? Bool, true)
+        XCTAssertEqual(cfg["testMode"] as? Bool, true, "not logged in to SumUp → stays in test mode")
+        XCTAssertEqual(((cfg["texts"] as? [String: Any])?["de"] as? [String: Any])?["hadithText"] as? String, "Hadith Test")
+        XCTAssertTrue(host.store.checkPin("2468"))
+        XCTAssertFalse(host.store.checkPin("1234"))
     }
 }

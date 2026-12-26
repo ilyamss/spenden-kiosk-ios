@@ -66,7 +66,9 @@ button { font-family: inherit; cursor: pointer; }
 .cat:active { transform: scale(0.98); }
 
 /* amounts */
-.amounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9vh 1.2vh; flex-shrink: 0; }
+.amounts { display: grid; grid-template-columns: repeat(var(--amt-cols, 3), 1fr); gap: 0.9vh 1.2vh; flex-shrink: 0; }
+.amounts[data-cols="2"] .amt { height: 7.2vh; font-size: 3.4vh; }
+.amounts[data-cols="4"] .amt { font-size: 2.5vh; }
 .amt {
   height: 6.4vh; border: none; border-radius: 999px; background: var(--btn); color: #fff; font-size: 3vh; font-weight: 800;
   letter-spacing: 0.02em; box-shadow: 0 0.6vh 1.4vh var(--btn-shadow); direction: ltr;
@@ -147,8 +149,10 @@ button { font-family: inherit; cursor: pointer; }
   #screen-home .slider { grid-column: 2; grid-row: 3; background: #0f3d33; }
   #screen-home .slides img { object-fit: contain; }
   .screen:not(#screen-home).active { grid-column: 1 / -1; grid-row: 3; }
-  .amounts { grid-template-columns: repeat(3, 1fr); }
+  .amounts { grid-template-columns: repeat(var(--amt-cols, 3), 1fr); }
   .amt { height: 8vh; font-size: 3.4vh; }
+  .amounts[data-cols="2"] .amt { height: 9vh; font-size: 4vh; }
+  .amounts[data-cols="4"] .amt { font-size: 2.9vh; }
   .cat { height: 8vh; }
   .cats { grid-template-columns: repeat(2, 1fr); }
   .logo { height: 12vh; }

@@ -12,6 +12,7 @@ protocol KioskHost: AnyObject {
     func setPin(_ pin: String) -> Bool
     func hasCustomPin() -> Bool
     func openSettings(pin: String) -> Bool
+    func openSetup()
     func exitSettings()
     func pickImage(kind: String)
     func deleteFile(path: String)
@@ -73,6 +74,7 @@ final class KioskBridge: NSObject, WKScriptMessageHandlerWithReply {
         case "setPin": return host.setPin(str(0))
         case "hasCustomPin": return host.hasCustomPin()
         case "openSettings": return host.openSettings(pin: str(0))
+        case "openSetup": host.openSetup(); return NSNull()
         case "exitSettings": host.exitSettings(); return NSNull()
         case "pickImage": host.pickImage(kind: str(0)); return NSNull()
         case "deleteFile": host.deleteFile(path: str(0)); return NSNull()
