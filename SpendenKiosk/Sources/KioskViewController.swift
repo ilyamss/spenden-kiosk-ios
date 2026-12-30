@@ -112,7 +112,7 @@ final class KioskViewController: UIViewController, WKNavigationDelegate, WKUIDel
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         // Only our own origin may load; everything else (links in texts) is refused in kiosk mode.
-        if let url = navigationAction.request.url, url.absoluteString.hasPrefix(KioskSchemeHandler.origin) {
+        if let url = navigationAction.request.url, url.scheme == KioskSchemeHandler.scheme, url.host == KioskSchemeHandler.host {
             decisionHandler(.allow)
         } else {
             decisionHandler(.cancel)
@@ -173,6 +173,9 @@ extension KioskViewController: KioskHost {
     func getConfig() -> String { store.loadJSONString() }
     func saveConfig(_ json: String) -> Bool { store.save(json: json) }
     func checkPin(_ pin: String) -> Bool { store.checkPin(pin) }
+    func pinStatus() -> String { store.pinStatusJSON() }
+    func isAdminUnlocked() -> Bool { settingsUnlocked }
+    func isSetupDone() -> Bool { store.load()["setupDone"] as? Bool ?? false }
     func setPin(_ pin: String) -> Bool { store.setPin(pin) }
     func hasCustomPin() -> Bool { store.hasCustomPin }
 
@@ -195,7 +198,13 @@ extension KioskViewController: KioskHost {
     func deleteFile(path: String) { imageImporter.delete(name: path) }
 
     func startPayment(amountCents: Int, title: String, category: String) {
-        guard amountCents > 0 else { return }
+        // The page checks the range too; the app never starts a payment outside the range the admin configured.
+        let cfg = store.load()
+        guard Amounts.isAllowed(amountCents: amountCents, minEuro: cfg["minAmount"] as? Int ?? 1, maxEuro: cfg["maxAmount"] as? Int ?? 500) else {
+            callJS("Kiosk_onResult", "payment", Self.json(["ok": false, "failure": "unknown", "resultCode": -2,
+                                                           "message": "INVALID_AMOUNT", "amountCents": amountCents]))
+            return
+        }
         coordinator.gateway = activeGateway()
         if !store.testMode && !isUITesting { coordinator.startBluetoothMonitoring() }
         coordinator.startPayment(amountCents: amountCents, category: category, title: title)

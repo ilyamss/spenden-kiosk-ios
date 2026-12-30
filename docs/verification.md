@@ -2,8 +2,9 @@
 
 Automated gates run on every push (`.github/workflows/ios.yml`): unit tests (state machine, error mapping,
 config store, donation log, scheme handler, bridge dispatch, the real web UI in a WKWebView through the real
-bridge) and XCUITests (home, test-mode donation, cancel, custom-amount limits, PIN, Arabic/English incl. RTL
-screenshots, idle reset). The checklists below cover what no simulator can prove.
+bridge, the security rules of `docs/security.md`) and XCUITests (home incl. header symmetry, projects dialog,
+test-mode donation, cancel, custom-amount limits, PIN and PIN lock-out, Arabic/English incl. RTL screenshots,
+idle reset). The checklists below cover what no simulator can prove.
 
 ## 1. Sandbox checklist (real Solo, no money)
 

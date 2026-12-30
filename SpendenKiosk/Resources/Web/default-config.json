@@ -77,17 +77,21 @@
       "hadithText": ""
     }
   },
-  "projects": {
-    "de": [
-      "Projekt Moscheekauf – Eisenstraße 51, Dortmund"
-    ],
-    "en": [
-      "Project Mosque purchase – Eisenstraße 51, Dortmund"
-    ],
-    "ar": [
-      "مشروع شراء المسجد – Eisenstraße 51, Dortmund"
-    ]
-  },
+  "projectsEnabled": true,
+  "projects": [
+    {
+      "title": {
+        "de": "Projekt Moscheekauf – Eisenstraße 51, Dortmund",
+        "en": "Project Mosque purchase – Eisenstraße 51, Dortmund",
+        "ar": "مشروع شراء المسجد – Eisenstraße 51, Dortmund"
+      },
+      "text": {
+        "de": "Wir sammeln für den Kauf des Gebäudes in der Eisenstraße 51. Jede Spende bringt uns dem Ziel näher.",
+        "en": "We are raising funds to buy the building at Eisenstraße 51. Every donation brings us closer to the goal.",
+        "ar": "نجمع التبرعات لشراء مبنى المسجد في Eisenstraße 51. كل تبرع يقربنا من الهدف."
+      }
+    }
+  ],
   "categories": [
     {
       "id": "newmosque",
@@ -178,6 +182,8 @@
   "amountColumns": 2,
   "buttonTextColor": "#ffffff",
   "accentColor": "#c9a24a",
+  "subtitleColor": "",
+  "headerButtons": "light",
   "buttonShape": "square",
   "textColor": "#1a2238",
   "background": {

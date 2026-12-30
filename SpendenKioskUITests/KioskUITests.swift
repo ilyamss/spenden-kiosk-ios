@@ -41,6 +41,28 @@ final class KioskUITests: XCTestCase {
         attachScreenshot("home-de")
     }
 
+    /// Header: one language button, the same size as the support button, the logo exactly between them.
+    func testHeaderIsSymmetricAroundTheLogo() {
+        let lang = button("Deutsch"), support = button("Hilfe & Support"), logo = web.images["Logo"].firstMatch
+        XCTAssertTrue(lang.exists && support.exists && logo.exists)
+        XCTAssertFalse(button("English").exists, "the other languages are inside the menu, not on the page")
+        XCTAssertEqual(lang.frame.width, support.frame.width, accuracy: 1.5)
+        XCTAssertEqual(lang.frame.height, support.frame.height, accuracy: 1.5)
+        XCTAssertEqual(lang.frame.midY, support.frame.midY, accuracy: 1.5)
+        XCTAssertEqual(logo.frame.midX, web.frame.midX, accuracy: 2, "logo in the middle")
+        XCTAssertEqual(lang.frame.minX - web.frame.minX, web.frame.maxX - support.frame.maxX, accuracy: 2, "same distance to both edges")
+        XCTAssertLessThan(lang.frame.height, web.frame.height * 0.06, "small buttons")
+    }
+
+    func testProjectsDialogShowsTitleAndDescription() {
+        button("Die Moschee-Projekte").tap()
+        XCTAssertTrue(text("Projekt Moscheekauf – Eisenstraße 51, Dortmund").waitForExistence(timeout: 3))
+        XCTAssertTrue(web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Jede Spende bringt uns dem Ziel näher'")).firstMatch.exists, "description")
+        attachScreenshot("projects")
+        button("Schließen").tap()
+        XCTAssertTrue(amount("20 €").waitForExistence(timeout: 3))
+    }
+
     // MARK: Payment (test mode)
 
     func testDonationSucceedsInTestMode() {
@@ -93,6 +115,26 @@ final class KioskUITests: XCTestCase {
         attachScreenshot("settings")
         button("← Zurück zum Kiosk").tap()
         XCTAssertTrue(amount("20 €").waitForExistence(timeout: 5))
+    }
+
+    /// The real app: five wrong PINs lock the PIN entry; afterwards even the right PIN does not open the settings.
+    func testFiveWrongPinsLockThePinEntry() {
+        let logo = web.images["Logo"].firstMatch
+        for _ in 0..<5 { logo.tap() }
+        XCTAssertTrue(button("OK").waitForExistence(timeout: 3), "PIN keypad")
+        for attempt in 1...5 {
+            for _ in 0..<4 { button("0").tap() }
+            button("OK").tap()
+            if attempt < 5 { XCTAssertTrue(text("Falsche PIN").waitForExistence(timeout: 3), "attempt \(attempt)") }
+        }
+        let locked = web.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Zu viele Versuche'")).firstMatch
+        XCTAssertTrue(locked.waitForExistence(timeout: 3), "lock-out message with countdown")
+        attachScreenshot("pin-locked")
+        XCTAssertFalse(button("OK").isEnabled, "OK is disabled while locked")
+        for key in ["1", "2", "3", "4"] { button(key).tap() }
+        button("OK").tap()
+        XCTAssertFalse(text("Einstellungen – Spenden-Kiosk").waitForExistence(timeout: 2), "the right PIN does not open the settings while locked")
+        XCTAssertTrue(locked.exists)
     }
 
     // MARK: Languages / RTL

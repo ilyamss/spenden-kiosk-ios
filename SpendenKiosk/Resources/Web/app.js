@@ -15,6 +15,7 @@ const UI = {
     confirmTitle: 'Spende bestätigen', confirmYes: 'Jetzt spenden', confirmNo: 'Abbrechen',
     confirmWarn: 'Mit „Jetzt spenden“ wird das Kartenterminal gestartet. Bitte nur fortfahren, wenn Sie wirklich spenden möchten – nicht zum Ausprobieren drücken.',
     pinWrong: 'Falsche PIN',
+    pinLocked: (sec) => `Zu viele Versuche. Bitte ${sec} s warten.`,
   },
   en: {
     dir: 'ltr', name: 'English', code: 'EN', support: 'Help & Support', otherAmount: 'Other amount', projects: 'Mosque projects', chooseAmount: 'Choose an amount', terminal: 'Donation terminal',
@@ -30,6 +31,7 @@ const UI = {
     confirmTitle: 'Confirm donation', confirmYes: 'Donate now', confirmNo: 'Cancel',
     confirmWarn: '“Donate now” starts the card terminal. Please continue only if you really want to donate – not just to try it out.',
     pinWrong: 'Wrong PIN',
+    pinLocked: (sec) => `Too many attempts. Please wait ${sec} s.`,
   },
   ar: {
     dir: 'rtl', name: 'العربية', code: 'AR', support: 'مساعدة ودعم', otherAmount: 'مبلغ آخر', projects: 'مشاريع المسجد', chooseAmount: 'اختر مبلغ التبرع', terminal: 'جهاز التبرع',
@@ -45,6 +47,7 @@ const UI = {
     confirmTitle: 'تأكيد التبرع', confirmYes: 'تبرع الآن', confirmNo: 'إلغاء',
     confirmWarn: 'بالضغط على «تبرع الآن» يبدأ جهاز الدفع. المرجو المتابعة فقط إذا كنت تريد التبرع فعلا، وليس للتجربة.',
     pinWrong: 'الرمز غير صحيح',
+    pinLocked: (sec) => `محاولات كثيرة. المرجو الانتظار ${sec} ث.`,
   },
 };
 const LANG_ORDER = ['de', 'en', 'ar'];
@@ -97,9 +100,16 @@ function t(key) {
   return (typeof o[key] === 'string' && o[key].trim()) ? o[key] : UI[currentLang][key];
 }
 
+/** Images come from the app bundle or from the admin's imports only – never a remote URL out of the config. */
+function safeSrc(v) { return (typeof v === 'string' && /^(?:\/(?:files|assets\/kiosk)\/)?[A-Za-z0-9._-]+$/.test(v)) ? v : ''; }
+
 // -------------------------------------------------------------- theme
 function hexToRgb(h) { const i = parseInt(h.slice(1), 16); return [(i >> 16) & 255, (i >> 8) & 255, i & 255]; }
-function colorOf(v, fallback) { const c = v || fallback; const hex = THEMES[c] || (/^#[0-9a-fA-F]{6}$/.test(c) ? c : fallback); return hex; }
+function colorOf(v, fallback) {
+  const c = typeof v === 'string' && v ? v : fallback;
+  if (Object.prototype.hasOwnProperty.call(THEMES, c)) return THEMES[c];
+  return /^#[0-9a-fA-F]{6}$/.test(c) ? c : fallback;
+}
 function shade(hex, f) { const [r, g, b] = hexToRgb(hex); return `rgb(${Math.round(r * f)}, ${Math.round(g * f)}, ${Math.round(b * f)})`; }
 /** Theme from config: button colour/text, accent (gold), shape, background colour or image. */
 function applyTheme() {
@@ -109,10 +119,14 @@ function applyTheme() {
   root.setProperty('--btn-text', colorOf(config.buttonTextColor, DEFAULT_THEME.buttonTextColor));
   root.setProperty('--accent', colorOf(config.accentColor, DEFAULT_THEME.accentColor));
   root.setProperty('--ink', colorOf(config.textColor, DEFAULT_THEME.textColor));
+  // subtitle ("Spende jetzt"): its own colour, or the accent colour when none is chosen
+  const sub = colorOf(config.subtitleColor, '');
+  if (sub) root.setProperty('--sub', sub); else root.removeProperty('--sub');
+  document.body.dataset.header = config.headerButtons === 'filled' ? 'filled' : 'light';
   const bg = config.background || {};
   root.setProperty('--bg', colorOf(bg.color, DEFAULT_THEME.backgroundColor));
   document.body.dataset.shape = config.buttonShape === 'round' ? 'round' : 'square';
-  if (bg.image) { document.body.style.backgroundImage = `url("${bg.image}")`; document.body.classList.add('has-bg-image'); }
+  if (safeSrc(bg.image)) { document.body.style.backgroundImage = `url("${safeSrc(bg.image)}")`; document.body.classList.add('has-bg-image'); }
   else { document.body.style.backgroundImage = ''; document.body.classList.remove('has-bg-image'); }
 }
 
@@ -125,29 +139,58 @@ function makeFlag(lang) {
   else { s.setAttribute('viewBox', '0 0 5 3'); s.innerHTML = '<rect width="5" height="3" fill="#0f3d33"/><text x="2.5" y="2.25" text-anchor="middle" font-size="2.2" fill="#fff" font-weight="700">ع</text>'; }
   return s;
 }
-function langs() { const l = (config.languages || LANG_ORDER).filter((x) => UI[x]); return l.length ? l : ['de']; }
+// own keys only: a config value like "constructor" must not pass as a language
+function isLang(x) { return typeof x === 'string' && Object.prototype.hasOwnProperty.call(UI, x); }
+function langs() { const l = (Array.isArray(config.languages) ? config.languages : LANG_ORDER).filter(isLang); return l.length ? l : ['de']; }
+const CHEVRON = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+function closeLangMenu() { $('lang-menu').classList.remove('open'); $('lang-btn').setAttribute('aria-expanded', 'false'); }
+/** One language button (same size as the support button); tapping it opens the list of the other languages. */
 function buildLangMenu() {
-  const seg = $('lang-seg'); seg.replaceChildren();
+  const menu = $('lang-menu'); menu.replaceChildren();
   langs().forEach((lang) => {
     const b = document.createElement('button'); b.className = 'lang-item'; b.dataset.lang = lang; b.setAttribute('aria-label', UI[lang].name);
-    const n = document.createElement('span'); n.textContent = UI[lang].code;
+    const n = document.createElement('span'); n.textContent = UI[lang].name; n.setAttribute('aria-hidden', 'true');
     b.append(makeFlag(lang), n);
-    b.addEventListener('click', () => applyLang(lang));
-    seg.append(b);
+    b.addEventListener('click', () => { closeLangMenu(); applyLang(lang); });
+    menu.append(b);
   });
-  seg.style.visibility = langs().length > 1 ? 'visible' : 'hidden';
+  $('lang-wrap').style.visibility = langs().length > 1 ? 'visible' : 'hidden';
 }
+function renderLangButton() {
+  const b = $('lang-btn'); b.replaceChildren(); b.setAttribute('aria-label', L().name);
+  const n = document.createElement('span'); n.textContent = L().name; n.setAttribute('aria-hidden', 'true');
+  b.append(makeFlag(currentLang), n); b.insertAdjacentHTML('beforeend', CHEVRON);
+}
+/** Both header buttons share one font size; it shrinks until the longer label fits (any language, label or device font). */
+function fitHeaderButtons() {
+  const btns = [...document.querySelectorAll('.hdr-btn')];
+  btns.forEach((b) => { b.style.fontSize = ''; });
+  const base = parseFloat(getComputedStyle(btns[0]).fontSize) || 14;
+  const cut = () => btns.some((b) => { const s = b.querySelector('span'); return s && s.scrollWidth > s.clientWidth; });
+  for (let size = base; cut() && size > base * 0.6; ) { size -= 0.5; btns.forEach((b) => { b.style.fontSize = size + 'px'; }); }
+}
+window.addEventListener('resize', fitHeaderButtons);
+$('lang-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const open = !$('lang-menu').classList.contains('open');
+  $('lang-menu').classList.toggle('open', open); $('lang-btn').setAttribute('aria-expanded', String(open));
+});
+document.addEventListener('click', (e) => { if (!$('lang-wrap').contains(e.target)) closeLangMenu(); });
 function applyLang(lang) {
-  currentLang = UI[lang] ? lang : 'de';
+  currentLang = isLang(lang) ? lang : 'de';
   const i = L();
   const tx = (config.texts && config.texts[currentLang]) || {};
   document.documentElement.lang = currentLang; document.documentElement.dir = i.dir;
   document.querySelectorAll('.lang-item').forEach((el) => el.classList.toggle('active', el.dataset.lang === currentLang));
-  $('t-choose').textContent = t('chooseAmount'); $('topline-text').textContent = t('terminal') + ((config.org && config.org.name) ? ' · ' + config.org.name : '');
+  renderLangButton();
+  $('t-choose').textContent = t('chooseAmount');
+  // the organisation name is isolated (<bdi>) so that its punctuation stays in place inside the Arabic (RTL) line
+  const top = $('topline-text'); top.textContent = t('terminal');
+  if (config.org && config.org.name) { const n = document.createElement('bdi'); n.textContent = config.org.name; top.append(' · ', n); }
   $('t-title').textContent = tx.title || ''; $('t-sub').textContent = tx.subtitle || '';
   $('t-hadith-ar').textContent = tx.hadithArabic || ''; $('t-hadith').textContent = currentLang === 'ar' ? '' : (tx.hadithText || '');
   $('support-label').textContent = t('support'); const cb = $('btn-custom'); if (cb) cb.querySelector('span').textContent = t('otherAmount');
-  $('btn-projects').textContent = ((config.projects && config.projects[currentLang]) || []).length ? t('projects') : '';
+  $('btn-projects').textContent = t('projects'); $('btn-projects').hidden = !visibleProjects().length;
   $('t-sent-title').textContent = t('sentTitle'); $('t-sent-sub').textContent = t('sentSub');
   $('t-success-title').textContent = t('successTitle'); $('t-success-sub').textContent = t('successSub');
   $('t-retry-title').textContent = t(retryKind + 'Title'); $('t-retry-sub').textContent = t(retryKind + 'Sub');
@@ -162,6 +205,7 @@ function applyLang(lang) {
   if (currentCat) { $('sending-cat').textContent = catLabel(currentCat); $('confirm-cat').textContent = catLabel(currentCat); }
   if (slider.imgs.length) showSlide(slider.index);
   if ($('custom-error').textContent) showCustomError();
+  fitHeaderButtons();
 }
 
 // -------------------------------------------------------------- categories
@@ -174,7 +218,7 @@ function renderCats() {
   if (cats.length < 2) return;
   cats.forEach((c) => {
     const b = document.createElement('button'); b.className = 'cat' + (currentCat && c.id === currentCat.id ? ' sel' : '');
-    b.innerHTML = ICONS[c.icon] || ICONS.star;
+    b.innerHTML = Object.prototype.hasOwnProperty.call(ICONS, c.icon) ? ICONS[c.icon] : ICONS.star;   // constant markup only, never config text
     const s = document.createElement('span'); s.textContent = catLabel(c); b.append(s);
     b.addEventListener('click', () => { currentCat = c; renderCats(); });
     box.append(b);
@@ -203,14 +247,30 @@ function renderSupport() {
   $('support-email').textContent = s.email || '–'; $('support-phone').textContent = s.phone || '–';
   $('support-btn').style.visibility = (s.email || s.phone) ? 'visible' : 'hidden';
 }
+/** Projects: [{ title: {de,en,ar}, text: {de,en,ar} }]. Older configs stored { de: [...], en: [...], ar: [...] } (titles only). */
+function projectItems() {
+  const p = config.projects;
+  if (Array.isArray(p)) return p.filter((x) => x && typeof x === 'object');
+  if (!p || typeof p !== 'object') return [];
+  const n = Math.max(0, ...LANG_ORDER.map((l) => (Array.isArray(p[l]) ? p[l].length : 0)));
+  return Array.from({ length: n }, (_, i) => ({ title: Object.fromEntries(LANG_ORDER.map((l) => [l, (p[l] && p[l][i]) || ''])), text: {} }));
+}
+/** What the kiosk shows: nothing when the admin switched the projects off or none has a title. */
+function visibleProjects() { return config.projectsEnabled === false ? [] : projectItems().filter((x) => capText(x.title)); }
 function renderProjects() {
   const ul = $('proj-list'); ul.replaceChildren();
-  const list = (config.projects && config.projects[currentLang]) || [];
-  (list.length ? list : [t('noProjects')]).forEach((p) => { const li = document.createElement('li'); li.textContent = p; ul.append(li); });
+  const list = visibleProjects();
+  if (!list.length) { const li = document.createElement('li'); li.textContent = t('noProjects'); ul.append(li); return; }
+  list.forEach((p) => {
+    const li = document.createElement('li');
+    const h = document.createElement('div'); h.className = 'p-title'; h.textContent = capText(p.title);
+    const d = document.createElement('div'); d.className = 'p-text'; d.textContent = capText(p.text);
+    li.append(h, d); ul.append(li);
+  });
 }
 function renderOrg() {
   const o = config.org || {};
-  $('logo').src = o.logo || 'logo-default.png';
+  $('logo').src = safeSrc(o.logo) || 'logo-default.png';
   $('footer-text').textContent = o.address || '';
 }
 
@@ -218,7 +278,7 @@ function renderOrg() {
 const slider = { imgs: [], index: 0, timer: null, items: [] };
 function slideItems() {
   const max = Math.max(1, Math.min(10, Number(config.maxSlides) || 5));
-  return (config.slides || []).map((x) => (typeof x === 'string' ? { src: x } : x)).filter((x) => x && x.src).slice(0, max);
+  return (config.slides || []).map((x) => (typeof x === 'string' ? { src: x } : x)).filter((x) => x && safeSrc(x.src)).slice(0, max);
 }
 function capText(v) { if (!v) return ''; if (typeof v === 'string') return v; return v[currentLang] || v.de || v.en || ''; }
 function showSlide(i) {
@@ -269,7 +329,7 @@ function loadSlides() {
 }
 
 // -------------------------------------------------------------- modals / screens
-function openModal(id) { $(id).classList.add('open'); }
+function openModal(id) { closeLangMenu(); $(id).classList.add('open'); }
 function closeModal(id) { $(id).classList.remove('open'); }
 function closeAllModals() { document.querySelectorAll('.modal.open').forEach((m) => m.classList.remove('open')); }
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.close)));
@@ -289,7 +349,7 @@ function bumpIdle() {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
     if (busy) return bumpIdle();
-    closeAllModals();
+    closeAllModals(); closeLangMenu();
     if ($('screen-home').classList.contains('active')) applyLang(config.defaultLanguage || 'de');
     else goHome();
   }, HOME_IDLE_MS);
@@ -365,25 +425,50 @@ $('btn-confirm-no').addEventListener('click', () => closeModal('confirm-modal'))
 $('btn-retry-now').addEventListener('click', () => { if (currentAmount) { busy = false; startPayment(currentAmount); } else goHome(); });
 $('btn-back-home').addEventListener('click', goHome);
 $('support-btn').addEventListener('click', () => openModal('support-modal'));
-$('btn-projects').addEventListener('click', () => { if ($('btn-projects').textContent) openModal('projects-modal'); });
+$('btn-projects').addEventListener('click', () => { if (visibleProjects().length) openModal('projects-modal'); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // -------------------------------------------------------------- admin PIN (tap logo 5x)
 function renderPin() { $('pin-dots').textContent = '●'.repeat(pinStr.length) + '○'.repeat(Math.max(0, 4 - pinStr.length)); }
 buildKeypad('pin-keypad', (k) => {
+  if ($('btn-pin-ok').disabled) return;          // locked after too many wrong PINs
   $('pin-error').textContent = '';
   if (k === 'C') pinStr = ''; else if (k === '⌫') pinStr = pinStr.slice(0, -1); else if (pinStr.length < 8) pinStr += k;
   renderPin();
 });
+let pinLockTimer = null;
+function setPinLocked(seconds) {
+  clearInterval(pinLockTimer);
+  const until = Date.now() + seconds * 1000;
+  const tick = () => {
+    const left = Math.ceil((until - Date.now()) / 1000);
+    const locked = left > 0;
+    $('btn-pin-ok').disabled = locked; $('pin-keypad').classList.toggle('locked', locked);
+    if (locked) { $('pin-error').textContent = L().pinLocked(left); return; }
+    clearInterval(pinLockTimer); $('pin-error').textContent = '';
+  };
+  tick(); if (seconds > 0) pinLockTimer = setInterval(tick, 500);
+}
+/** Asks the native side whether PIN entry is locked; shows the countdown or (after a wrong PIN) the error. */
+async function showPinState(wrong) {
+  let st = {}; try { st = JSON.parse(await native.pinStatus()); } catch (e) {}
+  if (st && st.locked && st.seconds > 0) return setPinLocked(st.seconds);
+  setPinLocked(0);
+  $('pin-error').textContent = wrong ? L().pinWrong : '';
+}
 $('logo').addEventListener('click', () => {
   const now = Date.now(); logoTaps = logoTaps.filter((x) => now - x < 3000); logoTaps.push(now);
-  if (logoTaps.length >= 5) { logoTaps = []; pinStr = ''; renderPin(); $('pin-error').textContent = ''; openModal('pin-modal'); }
+  if (logoTaps.length >= 5) {
+    logoTaps = []; pinStr = ''; renderPin(); $('pin-error').textContent = ''; openModal('pin-modal');
+    if (native) showPinState(false);
+  }
 });
 $('btn-pin-ok').addEventListener('click', async () => {
   if (!native) { closeModal('pin-modal'); location.href = 'settings.html'; return; }
+  if ($('btn-pin-ok').disabled) return;
   const ok = await native.openSettings(pinStr).catch(() => false);
-  if (ok) closeModal('pin-modal');
-  else { $('pin-error').textContent = L().pinWrong; pinStr = ''; renderPin(); }
+  if (ok) { closeModal('pin-modal'); return; }
+  pinStr = ''; renderPin(); showPinState(true);
 });
 
 // -------------------------------------------------------------- init

@@ -75,7 +75,7 @@ final class ImageImporter: NSObject, PHPickerViewControllerDelegate {
 
     func delete(name: String) {
         let clean = (name as NSString).lastPathComponent
-        guard !clean.isEmpty, !clean.contains("..") else { return }
+        guard MediaFiles.isMedia(clean) else { return }   // never the donation log or other files
         try? FileManager.default.removeItem(at: filesDirectory.appendingPathComponent(clean))
     }
 }

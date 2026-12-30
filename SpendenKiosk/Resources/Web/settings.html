@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <title>Einstellungen</title>
   <style>
     :root { --btn: #0f3d33; --bg: #eef1ef; }
@@ -42,6 +43,17 @@
     .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
     .sw { width: 44px; height: 44px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
     .sw.on { border-color: #111; }
+    .sw.light { box-shadow: inset 0 0 0 1px #cfd7d2; }
+    .sw.auto { width: auto; border-radius: 999px; padding: 0 14px; display: flex; align-items: center; font-weight: 700; font-size: 14px; background: #e5ebe7; }
+    .sub-prev { margin-top: 10px; padding: 14px; border-radius: 12px; text-align: center; font-size: 26px; font-weight: 800; border: 1px solid #dde3df; }
+    .thumb { width: 160px; aspect-ratio: 16/9; object-fit: cover; border-radius: 10px; border: 1px solid #dde3df; background: #eef1ef; display: block; margin-bottom: 8px; }
+    .thumb[hidden] { display: none; }
+    .proj-item { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid #eef0ee; }
+    .proj-item:last-child { border-bottom: none; }
+    .proj-item input { margin-bottom: 6px; font-weight: 700; }
+    .proj-item .tools { display: flex; flex-direction: column; gap: 6px; }
+    .warn { background: #fff7ed; border: 2px solid #f59e0b; color: #7c2d12; border-radius: 12px; padding: 12px 14px; font-weight: 600; margin-bottom: 14px; }
+    .warn[hidden] { display: none; }
     .cat-item { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid #eef0ee; }
     .cat-item:last-child { border-bottom: none; }
     .cat-item .labels { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
@@ -82,6 +94,7 @@
       <button data-tab="cats">Spendenzweck</button>
       <button data-tab="amounts">Beträge</button>
       <button data-tab="texts">Texte</button>
+      <button data-tab="projects">Projekte</button>
       <button data-tab="slides">Bilder</button>
       <button data-tab="sumup">SumUp / Terminal</button>
       <button data-tab="security">Sicherheit</button>
@@ -89,6 +102,7 @@
     <main>
       <!-- Dashboard -->
       <section class="tab on" id="tab-dashboard">
+        <div class="warn" id="pin-default-warn" hidden>Die Admin-PIN ist noch die Standard-PIN 1234. Bitte unter „Sicherheit“ eine eigene PIN festlegen – sonst kann jeder die Einstellungen öffnen.</div>
         <div class="totals">
           <div class="tot"><b id="tot-today">0,00 €</b><span id="tot-today-n">Heute · 0 Spenden</span></div>
           <div class="tot"><b id="tot-month">0,00 €</b><span id="tot-month-n">Dieser Monat · 0 Spenden</span></div>
@@ -138,11 +152,19 @@
           <div class="swatches" id="swatches"></div>
           <div class="row"><div><label>Eigene Button-Farbe (#RRGGBB)</label><input type="text" id="color-custom" placeholder="#1e3a8a" /></div>
             <div><label>Schrift auf Buttons</label><select id="btn-text-color"><option value="#ffffff">Weiß</option><option value="#1a2238">Dunkel</option><option value="#c9a24a">Gold</option></select></div></div>
-          <div class="row"><div><label>Akzentfarbe (Rahmen, Linien, Unterzeile)</label><input type="text" id="accent-color" placeholder="#c9a24a" /></div>
+          <div class="row"><div><label>Akzentfarbe (Rahmen, Linien)</label><input type="text" id="accent-color" placeholder="#c9a24a" /></div>
             <div><label>Form der Buttons</label><select id="btn-shape"><option value="square">Eckig (wie Vorlage)</option><option value="round">Rund</option></select></div></div>
+          <label>Buttons oben (Sprache und Support)</label>
+          <select id="hdr-style"><option value="light">Hell – in der Hintergrundfarbe</option><option value="filled">In der Button-Farbe</option></select>
+          <label>Farbe der Unterzeile („Spende jetzt“)</label>
+          <div class="swatches" id="sub-swatches"></div>
+          <div class="row"><div><label>Eigene Farbe (#RRGGBB)</label><input type="text" id="sub-color" placeholder="leer = Akzentfarbe" /></div>
+            <div><label>Text der Unterzeile (Deutsch)</label><input type="text" id="sub-text" placeholder="Spende jetzt" /></div></div>
+          <div class="sub-prev" id="sub-prev"></div>
+          <p class="help">Englisch und Arabisch: unter „Texte“.</p>
           <label>Hintergrund</label>
           <div class="row"><div><input type="text" id="bg-color" placeholder="#f7f3ea" /><p class="help">Hintergrundfarbe (#RRGGBB)</p></div>
-            <div><button class="btn light" id="btn-bg-pick">Hintergrundbild hochladen</button> <button class="btn light" id="btn-bg-clear">Bild entfernen</button><p class="help" id="bg-image-info"></p></div></div>
+            <div><img class="thumb" id="bg-prev" alt="" hidden /><button class="btn light" id="btn-bg-pick">Hintergrundbild hochladen</button> <button class="btn light" id="btn-bg-clear">Bild entfernen</button><p class="help" id="bg-image-info"></p></div></div>
         </div>
         <div class="card">
           <h2>Sprachen</h2>
@@ -202,6 +224,23 @@
         </div>
       </section>
 
+      <!-- Projekte -->
+      <section class="tab" id="tab-projects">
+        <div class="card">
+          <h2>Moschee-Projekte</h2>
+          <div class="switch"><div><span class="lbl">Projekte auf der Startseite anzeigen</span><span class="hint">Zeigt unter den Beträgen den Button „Die Moschee-Projekte“. Ausgeschaltet wird die Bildkarte darunter automatisch größer.</span></div><label class="toggle"><input type="checkbox" id="proj-enabled" /><span></span></label></div>
+        </div>
+        <div class="card" id="proj-card">
+          <h2>Projekte</h2>
+          <label>Texte bearbeiten in</label>
+          <div class="chips" id="proj-lang-tabs"></div>
+          <label>Beschriftung des Buttons</label><input type="text" id="proj-label" />
+          <div id="proj-list"></div>
+          <br /><button class="btn light" id="btn-proj-add">+ Projekt hinzufügen</button>
+          <p class="help">Jedes Projekt hat einen Titel und eine Beschreibung. Fehlt ein Text in einer Sprache, zeigt der Kiosk den deutschen.</p>
+        </div>
+      </section>
+
       <!-- Bilder -->
       <section class="tab" id="tab-slides">
         <div class="card">
@@ -212,7 +251,7 @@
           <div class="chips" id="slide-lang-tabs"></div>
           <div id="slide-list"></div>
           <br /><button class="btn light" id="btn-slide-add">+ Bild hinzufügen</button>
-          <p class="help">Empfohlen: Querformat (z. B. 1600×900); das Motiv rechts, links liegt der Text. Ohne Texte wird das Bild ganz gezeigt.</p>
+          <p class="help">Ausgewählte Bilder erscheinen sofort hier. Empfohlen: Querformat (z. B. 1600×900); das Motiv rechts, links liegt der Text. Ohne Texte wird das Bild ganz gezeigt.</p>
         </div>
       </section>
 
@@ -239,7 +278,8 @@
       <section class="tab" id="tab-security">
         <div class="card">
           <h2>Admin-PIN</h2>
-          <p class="help">Zum Öffnen der Einstellungen: 5× schnell auf das Logo tippen, dann PIN eingeben. Standard-PIN: 1234 – bitte ändern!</p>
+          <p class="help">Zum Öffnen der Einstellungen: 5× schnell auf das Logo tippen, dann PIN eingeben. Standard-PIN: 1234 – bitte ändern! Nach 5 falschen Eingaben wird die PIN-Eingabe gesperrt (erst 30 Sekunden, dann länger, höchstens 5 Minuten). Eine 6-stellige PIN ist sicherer als eine 4-stellige.</p>
+          <div class="status" id="pin-state">…</div>
           <label>Neue PIN (4–8 Ziffern)</label><input type="password" id="pin-new" inputmode="numeric" />
           <label>Wiederholen</label><input type="password" id="pin-new2" inputmode="numeric" />
           <br /><button class="btn" id="btn-pin-save">PIN speichern</button> <span id="pin-msg" class="help"></span>

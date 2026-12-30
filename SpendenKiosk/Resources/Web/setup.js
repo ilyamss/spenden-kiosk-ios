@@ -8,6 +8,9 @@ const MAX_AMOUNTS = 12;
 const STEPS = 9;
 const THEMES = { navy: '#1e3a8a', green: '#0f3d33', gold: '#a8740f', orange: '#d0640a', blue: '#1d4ed8', red: '#7a1029', black: '#1f2937' };
 const HEX = /^#[0-9a-fA-F]{6}$/;
+/** Images come from the app bundle or from the admin's imports only – never a remote URL out of the config. */
+function safeSrc(v) { return (typeof v === 'string' && /^(?:\/(?:files|assets\/kiosk)\/)?[A-Za-z0-9._-]+$/.test(v)) ? v : ''; }
+const SUB_COLORS = ['#c9a24a', '#1e3a8a', '#0f3d33', '#7a1029', '#d0640a', '#1f2937', '#ffffff'];
 let cfg = null;
 let step = 0;
 let sumupLoggedIn = false;
@@ -35,6 +38,7 @@ function show(n) {
   $('btn-next').textContent = step === STEPS - 1 ? 'Fertig – Kiosk starten' : 'Weiter';
   $('bar-msg').textContent = `Schritt ${step + 1} von ${STEPS}`;
   renderDots();
+  if (step === 2) renderSubtitle();
   if (step === 4) renderPreview();
   if (step === 5) renderDesign();
   if (step === 6) renderSlideStep();
@@ -57,14 +61,31 @@ window.Kiosk_onImagePicked = function (kind, path) {
   if (!path) return;
   if (kind === 'logo') { cfg.org = cfg.org || {}; cfg.org.logo = path; $('s-logo-prev').src = path; }
   else if (kind === 'background') { cfg.background = cfg.background || {}; cfg.background.image = path; renderDesign(); }
-  else if (kind === 'slide') { cfg.slides = cfg.slides || []; cfg.slides.push({ src: path }); renderSlideStep(); }
+  else if (kind === 'slide') { cfg.slides = cfg.slides || []; cfg.slides.push({ src: path }); renderSlideStep(); }   // shows the new thumbnail
   save();
 };
 
-// ------------------------------------------------------------ 3 hadith
+// ------------------------------------------------------------ 3 hadith + subtitle ("Spende jetzt": text and colour)
+function renderSubtitle() {
+  const box = $('s-sub-colors'); box.replaceChildren();
+  const auto = document.createElement('div'); auto.className = 'chip' + (!cfg.subtitleColor ? ' on' : ''); auto.textContent = 'Wie Akzent';
+  auto.addEventListener('click', () => { cfg.subtitleColor = ''; renderSubtitle(); }); box.append(auto);
+  SUB_COLORS.forEach((hex) => {
+    const d = document.createElement('div'); d.className = 'dotc' + (cfg.subtitleColor === hex ? ' on' : '') + (hex === '#ffffff' ? ' light' : ''); d.style.background = hex; d.title = hex;
+    d.addEventListener('click', () => { cfg.subtitleColor = hex; renderSubtitle(); }); box.append(d);
+  });
+  const pv = $('s-sub-prev'); pv.textContent = $('s-subtitle').value.trim();
+  pv.style.color = HEX.test(cfg.subtitleColor || '') ? cfg.subtitleColor : (cfg.accentColor || '#c9a24a');
+  pv.style.background = (cfg.background && HEX.test(cfg.background.color || '')) ? cfg.background.color : '#f7f3ea';
+  pv.style.display = pv.textContent ? '' : 'none';
+}
+$('s-subtitle').addEventListener('input', renderSubtitle);
 function collectHadith() {
   cfg.texts = cfg.texts || {}; ['de', 'en', 'ar'].forEach((l) => { cfg.texts[l] = cfg.texts[l] || {}; });
   cfg.texts.de.title = $('s-title').value.trim();
+  const sub = $('s-subtitle').value.trim();
+  if (!sub) ['de', 'en', 'ar'].forEach((l) => { cfg.texts[l].subtitle = ''; });   // no subtitle at all
+  else cfg.texts.de.subtitle = sub;
   const ar = $('s-hadith-ar').value.trim(), de = $('s-hadith-de').value.trim();
   ['de', 'en', 'ar'].forEach((l) => { cfg.texts[l].hadithArabic = ar; });
   cfg.texts.de.hadithText = de;
@@ -129,7 +150,9 @@ function renderDesign() {
   document.querySelectorAll('[data-shape]').forEach((c) => c.classList.toggle('on', (cfg.buttonShape || 'square') === c.dataset.shape));
   cfg.background = cfg.background || {};
   $('s-bg-color').value = cfg.background.color || '#f7f3ea';
-  $('s-bg-info').textContent = cfg.background.image ? 'Bild gesetzt: ' + cfg.background.image.split('/').pop() : 'Kein Bild – Farbe mit Muster.';
+  const bgImg = safeSrc(cfg.background.image);
+  $('s-bg-prev').hidden = !bgImg; if (bgImg) $('s-bg-prev').src = bgImg;
+  $('s-bg-info').textContent = cfg.background.image ? 'Hintergrundbild gesetzt.' : 'Kein Bild – Farbe mit Muster.';
   const pv = $('s-design-preview'); const hex = THEMES[current] || current;
   pv.style.background = cfg.background.color || '#f7f3ea';
   pv.querySelectorAll('span').forEach((sp) => { sp.style.background = hex; sp.style.color = cfg.buttonTextColor || '#fff'; sp.style.borderRadius = (cfg.buttonShape === 'round') ? '999px' : '10px'; sp.style.border = '2px solid ' + (cfg.accentColor || '#c9a24a'); });
@@ -139,20 +162,29 @@ $('s-btn-text').addEventListener('change', (e) => { cfg.buttonTextColor = e.targ
 document.querySelectorAll('[data-shape]').forEach((c) => c.addEventListener('click', () => { cfg.buttonShape = c.dataset.shape; renderDesign(); }));
 $('s-bg-color').addEventListener('input', (e) => { const v = e.target.value.trim(); if (HEX.test(v)) { cfg.background = cfg.background || {}; cfg.background.color = v; renderDesign(); } });
 $('s-bg-pick').addEventListener('click', () => { if (native) native.pickImage('background'); else alert('Nur in der App.'); });
-$('s-bg-clear').addEventListener('click', () => { cfg.background = cfg.background || {}; cfg.background.image = ''; renderDesign(); });
+$('s-bg-clear').addEventListener('click', () => {
+  cfg.background = cfg.background || {};
+  if (native && cfg.background.image && cfg.background.image.startsWith('/files/')) native.deleteFile(cfg.background.image);
+  cfg.background.image = ''; renderDesign();
+});
 function collectDesign() { return true; }
 
 // ------------------------------------------------------------ 7 slides
-function slideObjects() { cfg.slides = (cfg.slides || []).map((x) => (typeof x === 'string' ? { src: x } : x)).filter((x) => x && x.src); return cfg.slides; }
+function slideObjects() { cfg.slides = (cfg.slides || []).map((x) => (typeof x === 'string' ? { src: x } : x)).filter((x) => x && safeSrc(x.src)); return cfg.slides; }
 function renderSlideStep() {
   if (!$('s-slide-sec').value) $('s-slide-sec').value = cfg.slideSeconds || 6;
   if (!$('s-slide-max').value) $('s-slide-max').value = cfg.maxSlides || 5;
+  // thumbnails: every chosen picture is visible immediately, with its position and a remove button
   const list = $('s-slide-list'); list.replaceChildren();
   slideObjects().forEach((sl, i) => {
-    const c = document.createElement('div'); c.className = 'chip'; c.textContent = `Bild ${i + 1} ✕`; c.title = sl.src;
-    c.addEventListener('click', () => { cfg.slides.splice(i, 1); if (native && sl.src.startsWith('/files/')) native.deleteFile(sl.src); renderSlideStep(); });
-    list.append(c);
+    const item = document.createElement('div'); item.className = 'thumb-item';
+    const img = document.createElement('img'); img.alt = `Bild ${i + 1}`; img.src = sl.src;
+    const num = document.createElement('span'); num.className = 'num'; num.textContent = String(i + 1);
+    const x = document.createElement('button'); x.textContent = '✕'; x.setAttribute('aria-label', `Bild ${i + 1} entfernen`);
+    x.addEventListener('click', () => { cfg.slides.splice(i, 1); if (native && sl.src.startsWith('/files/')) native.deleteFile(sl.src); renderSlideStep(); });
+    item.append(img, num, x); list.append(item);
   });
+  $('s-slide-count').textContent = `(${slideObjects().length} von max. ${cfg.maxSlides || 5})`;
   const max = cfg.maxSlides || 5;
   $('s-slide-add').disabled = slideObjects().length >= max;
   $('s-slide-add').textContent = slideObjects().length >= max ? `Maximum erreicht (${max})` : '+ Bild hinzufügen';
@@ -230,8 +262,9 @@ window.Kiosk_onBack = () => { if (step > 0) show(step - 1); };
   cfg = await loadConfig();
   cfg.org = cfg.org || {}; cfg.texts = cfg.texts || { de: {}, en: {}, ar: {} };
   $('s-name').value = cfg.org.name || ''; $('s-address').value = cfg.org.address || '';
-  $('s-logo-prev').src = cfg.org.logo || 'logo-default.png';
+  $('s-logo-prev').src = safeSrc(cfg.org.logo) || 'logo-default.png';
   $('s-title').value = (cfg.texts.de && cfg.texts.de.title) || '';
+  $('s-subtitle').value = (cfg.texts.de && cfg.texts.de.subtitle) || '';
   $('s-hadith-ar').value = (cfg.texts.de && cfg.texts.de.hadithArabic) || '';
   $('s-hadith-de').value = (cfg.texts.de && cfg.texts.de.hadithText) || '';
   renderChips(); renderCats(); show(0);

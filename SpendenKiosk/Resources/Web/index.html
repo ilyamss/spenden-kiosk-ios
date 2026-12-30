@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <!-- Only bundled files may run or load: no inline scripts, no remote content (see docs/security.md). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <title>Spenden-Kiosk</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -12,9 +14,13 @@
     <div class="test-banner" id="test-banner" role="status"></div>
 
     <header class="header">
-      <div class="lang-seg" id="lang-seg" role="group" aria-label="Sprache"></div>
+      <!-- language (one button + menu) and support are the same size, so the logo sits exactly in the middle -->
+      <div class="lang-wrap" id="lang-wrap">
+        <button class="hdr-btn" id="lang-btn" aria-haspopup="true" aria-expanded="false"></button>
+        <div class="lang-menu" id="lang-menu"></div>
+      </div>
       <img class="logo" id="logo" src="logo-default.png" alt="Logo" draggable="false" />
-      <button class="support-btn" id="support-btn">
+      <button class="hdr-btn" id="support-btn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.4A8 8 0 1 1 21 12z"/></svg>
         <span id="support-label">Hilfe &amp; Support</span>
       </button>
@@ -134,7 +140,7 @@
     <div class="modal-card">
       <h2 class="modal-title">PIN</h2>
       <div class="pin-dots" id="pin-dots"></div>
-      <p class="modal-error" id="pin-error"></p>
+      <p class="modal-error" id="pin-error" role="alert"></p>
       <div class="keypad" id="pin-keypad"></div>
       <div class="btn-row">
         <button class="act" id="btn-pin-ok">OK</button>

@@ -146,6 +146,7 @@ final class KioskSchemeHandlerTests: XCTestCase {
         XCTAssertNil(h.resolve(URL(string: "app://kiosk/files/../web/index.html")!))
         XCTAssertNil(h.resolve(URL(string: "app://kiosk/other/x")!))
         XCTAssertNil(h.resolve(URL(string: "app://kiosk/files/")!))
+        XCTAssertNil(h.resolve(URL(string: "app://kiosk/files/donations.jsonl")!), "of Documents only imported images are served")
     }
 
     func testMimeTypes() {
@@ -161,6 +162,11 @@ final class KioskSchemeHandlerTests: XCTestCase {
 final class KioskBridgeDispatchTests: XCTestCase {
     final class FakeHost: KioskHost {
         var calls: [String] = []
+        var unlocked = true
+        var setupDone = true
+        func isAdminUnlocked() -> Bool { unlocked }
+        func isSetupDone() -> Bool { setupDone }
+        func pinStatus() -> String { "{\"locked\":false,\"seconds\":0,\"failures\":0}" }
         func getConfig() -> String { calls.append("getConfig"); return "{\"a\":1}" }
         func saveConfig(_ json: String) -> Bool { calls.append("saveConfig:\(json)"); return true }
         func checkPin(_ pin: String) -> Bool { pin == "1234" }
@@ -175,10 +181,10 @@ final class KioskBridgeDispatchTests: XCTestCase {
         func prepareReader() { calls.append("prepareReader") }
         func sumupLogin() { calls.append("sumupLogin") }
         func sumupLogout() { calls.append("sumupLogout") }
-        func sumupStatus() -> String { "{\"loggedIn\":false}" }
+        func sumupStatus() -> String { calls.append("sumupStatus"); return "{\"loggedIn\":false}" }
         func openReaderPage() { calls.append("openReaderPage") }
         func getDonations(limit: Int) -> String { calls.append("getDonations:\(limit)"); return "[]" }
-        func donationTotals() -> String { "{}" }
+        func donationTotals() -> String { calls.append("donationTotals"); return "{}" }
         func shareDonations() { calls.append("shareDonations") }
         func shareFile(name: String, base64: String, mime: String) { calls.append("shareFile:\(name):\(mime):\(base64.count)") }
         func appVersion() -> String { "1.0" }

@@ -4,9 +4,11 @@ import WebKit
 /// Serves the shared web UI under one origin, mirroring the Android WebViewAssetLoader layout so the
 /// config JSON (logo/slide paths) is identical on both platforms:
 ///   app://kiosk/assets/kiosk/<file>  → bundle Resources/Web/<file>
-///   app://kiosk/files/<name>         → Documents/<name>   (logos and slides picked by the admin)
+///   app://kiosk/files/<name>         → Documents/<name>   (only images imported by the admin: logo-/bg-/slide-…,
+///                                       never the donation log or anything else in Documents)
 final class KioskSchemeHandler: NSObject, WKURLSchemeHandler {
     static let scheme = "app"
+    static let host = "kiosk"
     static let origin = "app://kiosk"
     static let kioskURL = URL(string: "\(origin)/assets/kiosk/index.html")!
     static let settingsURL = URL(string: "\(origin)/assets/kiosk/settings.html")!
@@ -39,17 +41,20 @@ final class KioskSchemeHandler: NSObject, WKURLSchemeHandler {
 
     /// Maps a request URL to a local file, refusing anything that escapes the two directories.
     func resolve(_ url: URL) -> URL? {
+        guard url.scheme == Self.scheme, url.host == Self.host else { return nil }
         let path = url.path
         let base: URL
         let relative: String
+        let isImport: Bool
         if path.hasPrefix("/assets/kiosk/") {
-            base = webDirectory; relative = String(path.dropFirst("/assets/kiosk/".count))
+            base = webDirectory; relative = String(path.dropFirst("/assets/kiosk/".count)); isImport = false
         } else if path.hasPrefix("/files/") {
-            base = filesDirectory; relative = String(path.dropFirst("/files/".count))
+            base = filesDirectory; relative = String(path.dropFirst("/files/".count)); isImport = true
         } else {
             return nil
         }
         guard !relative.isEmpty, !relative.contains(".."), !relative.hasPrefix("/") else { return nil }
+        if isImport && !MediaFiles.isMedia(relative) { return nil }
         let target = base.appendingPathComponent(relative).standardizedFileURL
         guard target.path.hasPrefix(base.standardizedFileURL.path) else { return nil }
         return target

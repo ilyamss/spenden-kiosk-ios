@@ -15,15 +15,19 @@
  *
  * Native → web callbacks (both platforms call these on window):
  *   Kiosk_onResult(kind, json)        kind: 'payment' | 'login' | 'logout' | 'reader'
- *   Kiosk_onImagePicked(kind, path)   kind: 'logo' | 'slide'; path '' when cancelled
+ *   Kiosk_onImagePicked(kind, path)   kind: 'logo' | 'background' | 'slide'; path '' when cancelled
  *   Kiosk_onBack()                    hardware/system back while on the settings page
  *
  * shareFile(name, base64, mime) hands generated report bytes (xlsx/pdf) to the platform share sheet.
+ * pinStatus() → JSON {locked, seconds, failures}: the native PIN lock-out (5 wrong PINs → 30 s … 5 min).
+ *
+ * Access: the kiosk page may call getConfig, startPayment, prepareReader, openSettings(pin), pinStatus, openSetup
+ * (first launch only). All other methods are refused by the native side unless the settings or the wizard are open.
  */
 (function () {
   const METHODS = [
     'getConfig', 'saveConfig', 'checkPin', 'setPin', 'hasCustomPin', 'openSettings', 'openSetup', 'exitSettings',
-    'pickImage', 'deleteFile', 'startPayment', 'prepareReader', 'sumupLogin', 'sumupLogout', 'sumupStatus',
+    'pinStatus', 'pickImage', 'deleteFile', 'startPayment', 'prepareReader', 'sumupLogin', 'sumupLogout', 'sumupStatus',
     'openReaderPage', 'getDonations', 'donationTotals', 'shareDonations', 'shareFile', 'appVersion', 'platform',
   ];
   let impl = null;

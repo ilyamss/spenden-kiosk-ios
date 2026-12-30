@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <title>Einrichtung</title>
   <style>
     :root { --btn: #0f3d33; --bg: #eef1ef; }
@@ -51,6 +52,18 @@
     .preview { background: #e8ece9; border-radius: 14px; padding: 14px; margin-top: 16px; }
     .preview .amounts { display: grid; grid-template-columns: repeat(var(--pc, 3), 1fr); gap: 8px; }
     .preview .amounts span { height: 44px; border-radius: 999px; background: var(--btn); color: #fff; font-weight: 800; font-size: 20px; display: flex; align-items: center; justify-content: center; }
+    .dotc { width: 46px; height: 46px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; flex-shrink: 0; }
+    .dotc.on { border-color: #111; } .dotc.light { box-shadow: inset 0 0 0 1px #cfd7d2; }
+    .sub-prev { margin-top: 12px; padding: 14px; border-radius: 12px; text-align: center; font-size: 28px; font-weight: 800; border: 1px solid #dde3df; }
+    /* pictures chosen for the slider appear here as soon as they are picked */
+    .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+    .thumbs:empty::before { content: "Noch keine Bilder ausgewählt."; color: #666; font-size: 15px; }
+    .thumb-item { position: relative; border-radius: 12px; overflow: hidden; background: #1a2f5c; aspect-ratio: 16/9; }
+    .thumb-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb-item .num { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,.6); color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 14px; font-weight: 700; }
+    .thumb-item button { position: absolute; right: 8px; top: 8px; width: 38px; height: 38px; border-radius: 50%; border: none; background: #b91c1c; color: #fff; font-size: 18px; font-weight: 800; cursor: pointer; }
+    .bg-thumb { width: 190px; aspect-ratio: 16/9; object-fit: cover; border-radius: 12px; border: 1px solid #dde3df; display: block; margin-bottom: 10px; }
+    .bg-thumb[hidden] { display: none; }
   </style>
 </head>
 <body>
@@ -87,9 +100,13 @@
       <p class="lead">Wird unter der Überschrift angezeigt. Felder leer lassen, wenn kein Hadith erscheinen soll.</p>
       <div class="card">
         <label>Überschrift</label><input type="text" id="s-title" />
+        <label>Unterzeile (z. B. „Spende jetzt“ – leer lassen, wenn keine erscheinen soll)</label><input type="text" id="s-subtitle" />
+        <label>Farbe der Unterzeile</label>
+        <div class="row" id="s-sub-colors"></div>
+        <div class="sub-prev" id="s-sub-prev"></div>
         <label>Hadith (arabisch)</label><textarea id="s-hadith-ar" class="ar"></textarea>
         <label>Hadith (deutsche Übersetzung)</label><textarea id="s-hadith-de"></textarea>
-        <p class="help">Englische und arabische Überschriften lassen sich später unter Einstellungen → Texte anpassen.</p>
+        <p class="help">Englische und arabische Texte lassen sich später unter Einstellungen → Texte anpassen.</p>
       </div>
     </section>
 
@@ -129,7 +146,7 @@
         <div class="chips"><div class="chip on" id="s-shape-square" data-shape="square">Eckig (wie Vorlage)</div><div class="chip" id="s-shape-round" data-shape="round">Rund</div></div>
         <label>Hintergrund</label>
         <div class="row"><div><input type="text" id="s-bg-color" placeholder="#f7f3ea" /><p class="help">Hintergrundfarbe (#RRGGBB)</p></div>
-          <div><button class="btn light" id="s-bg-pick">Hintergrundbild hochladen</button> <button class="btn light" id="s-bg-clear">Entfernen</button><p class="help" id="s-bg-info"></p></div></div>
+          <div><img class="bg-thumb" id="s-bg-prev" alt="" hidden /><button class="btn light" id="s-bg-pick">Hintergrundbild hochladen</button> <button class="btn light" id="s-bg-clear">Entfernen</button><p class="help" id="s-bg-info"></p></div></div>
         <div class="preview" id="s-design-preview"><div class="amounts" style="--pc:2"><span id="s-pv-1">5€</span><span id="s-pv-2">10€</span></div></div>
       </div>
     </section>
@@ -141,9 +158,10 @@
       <div class="card">
         <div class="row"><div><label>Sekunden pro Bild</label><input type="number" id="s-slide-sec" min="2" max="60" /></div>
           <div><label>Maximale Anzahl Bilder</label><input type="number" id="s-slide-max" min="1" max="10" /></div></div>
-        <label>Bilder</label>
-        <div class="chips" id="s-slide-list"></div>
+        <label>Bilder <span id="s-slide-count"></span></label>
+        <div class="thumbs" id="s-slide-list"></div>
         <br /><button class="btn light" id="s-slide-add">+ Bild hinzufügen</button>
+        <p class="help">Jedes ausgewählte Bild erscheint sofort hier. Mit ✕ wieder entfernen.</p>
       </div>
     </section>
 

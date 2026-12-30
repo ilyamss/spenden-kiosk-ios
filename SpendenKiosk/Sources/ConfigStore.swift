@@ -57,6 +57,7 @@ final class ConfigStore {
         defaults.removeObject(forKey: configKey)
         defaults.removeObject(forKey: pinKey)
         keychain.delete("pinHash")
+        pinGuard.reset()
     }
 
     var testMode: Bool { load()["testMode"] as? Bool ?? true }
@@ -72,21 +73,55 @@ final class ConfigStore {
         keychain.read("pinHash") ?? defaults.string(forKey: pinKey)
     }
 
-    func checkPin(_ pin: String) -> Bool {
+    private func pinMatches(_ pin: String) -> Bool {
         if let stored = storedPinHash() { return stored == hash(pin) }
         let fallback = defaultConfig()["pin"] as? String ?? "1234"
         return pin == fallback
     }
 
+    /// Lock-out counters (see `PinGuard`) live in UserDefaults, so they survive an app restart.
+    private final class GuardState: PinGuardState {
+        private let defaults: UserDefaults
+        init(_ defaults: UserDefaults) { self.defaults = defaults }
+        var failures: Int {
+            get { defaults.integer(forKey: "kiosk.pinFailures") }
+            set { defaults.set(newValue, forKey: "kiosk.pinFailures") }
+        }
+        var lockedUntil: Int64 {
+            get { Int64(defaults.integer(forKey: "kiosk.pinLockedUntil")) }
+            set { defaults.set(Int(newValue), forKey: "kiosk.pinLockedUntil") }
+        }
+        var lastFailureAt: Int64 {
+            get { Int64(defaults.integer(forKey: "kiosk.pinLastFailureAt")) }
+            set { defaults.set(Int(newValue), forKey: "kiosk.pinLastFailureAt") }
+        }
+    }
+    /// Wall clock in ms; replaced in tests.
+    var clock: () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
+    private(set) lazy var pinGuard: PinGuard = PinGuard(state: GuardState(defaults), now: { [unowned self] in self.clock() })
+
+    /// The only way a PIN is checked: counts wrong PINs and refuses every attempt while locked.
+    func checkPin(_ pin: String) -> Bool {
+        pinGuard.attempt { pinMatches(pin) }
+    }
+
+    /// For the PIN dialog: {"locked":true,"seconds":28,"failures":5}.
+    func pinStatusJSON() -> String {
+        let ms = pinGuard.remainingMs()
+        return "{\"locked\":\(ms > 0),\"seconds\":\((ms + 999) / 1000),\"failures\":\(pinGuard.failures)}"
+    }
+
     @discardableResult
     func setPin(_ pin: String) -> Bool {
-        guard pin.count >= 4, pin.count <= 8, pin.allSatisfy(\.isNumber) else { return false }
+        // ASCII digits only: the kiosk's PIN pad has no other keys (an Arabic-Indic digit could never be typed there)
+        guard pin.count >= 4, pin.count <= 8, pin.unicodeScalars.allSatisfy({ $0.value >= 48 && $0.value <= 57 }) else { return false }
         let h = hash(pin)
         if keychain.write("pinHash", value: h) {
             defaults.removeObject(forKey: pinKey)
         } else {
             defaults.set(h, forKey: pinKey)
         }
+        pinGuard.reset()
         return true
     }
 

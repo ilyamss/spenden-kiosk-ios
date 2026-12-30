@@ -9,6 +9,10 @@ protocol KioskHost: AnyObject {
     func getConfig() -> String
     func saveConfig(_ json: String) -> Bool
     func checkPin(_ pin: String) -> Bool
+    func pinStatus() -> String
+    /// True only while the settings or the setup wizard are open (PIN accepted). Gates `BridgeAccess.admin`.
+    func isAdminUnlocked() -> Bool
+    func isSetupDone() -> Bool
     func setPin(_ pin: String) -> Bool
     func hasCustomPin() -> Bool
     func openSettings(pin: String) -> Bool
@@ -55,7 +59,7 @@ final class KioskBridge: NSObject, WKScriptMessageHandlerWithReply {
         }
     }
 
-    enum BridgeError: Error { case unknownMethod(String), badArguments(String) }
+    enum BridgeError: Error, Equatable { case unknownMethod(String), badArguments(String), locked(String) }
 
     /// Pure dispatch so it can be unit-tested with a fake host.
     @MainActor
@@ -68,18 +72,25 @@ final class KioskBridge: NSObject, WKScriptMessageHandlerWithReply {
             if let s = args[i] as? String, let n = Int(s) { return n }
             throw BridgeError.badArguments(method)
         }
+        // The kiosk page (shown to donors) may only read the config, pay and submit a PIN. Everything that changes
+        // or reveals something works only while the settings / wizard are open – see BridgeAccess.
+        if BridgeAccess.admin.contains(method) && !host.isAdminUnlocked() { throw BridgeError.locked(method) }
         switch method {
         case "getConfig": return host.getConfig()
         case "saveConfig": return host.saveConfig(str(0))
         case "checkPin": return host.checkPin(str(0))
+        case "pinStatus": return host.pinStatus()
         case "setPin": return host.setPin(str(0))
         case "hasCustomPin": return host.hasCustomPin()
         case "openSettings": return host.openSettings(pin: str(0))
-        case "openSetup": host.openSetup(); return NSNull()
+        case "openSetup":
+            // from the kiosk page only on first launch (setup not done yet); later only from the settings
+            guard host.isAdminUnlocked() || !host.isSetupDone() else { throw BridgeError.locked(method) }
+            host.openSetup(); return NSNull()
         case "exitSettings": host.exitSettings(); return NSNull()
         case "pickImage": host.pickImage(kind: str(0)); return NSNull()
         case "deleteFile": host.deleteFile(path: str(0)); return NSNull()
-        case "startPayment": host.startPayment(amountCents: try int(0), title: str(1), category: str(2)); return NSNull()
+        case "startPayment": host.startPayment(amountCents: try int(0), title: String(str(1).prefix(80)), category: String(str(2).prefix(64))); return NSNull()
         case "prepareReader": host.prepareReader(); return NSNull()
         case "sumupLogin": host.sumupLogin(); return NSNull()
         case "sumupLogout": host.sumupLogout(); return NSNull()
